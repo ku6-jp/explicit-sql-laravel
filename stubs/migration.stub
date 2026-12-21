@@ -1,0 +1,10 @@
+<?php
+
+use ExplicitSql\SqlMigration;
+
+return new class extends SqlMigration
+{
+    protected const string SQL = <<<'SQL'
+
+        SQL;
+};

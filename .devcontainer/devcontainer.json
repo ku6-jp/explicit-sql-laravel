@@ -1,0 +1,16 @@
+{
+  "name": "explicit-sql-laravel",
+  "dockerComposeFile": "compose.yaml",
+  "service": "devcontainer",
+  "workspaceFolder": "/workspaces/explicit-sql",
+  "remoteUser": "ide",
+  "initializeCommand": "bash -c 'echo IDE_UID=$(id -u) > .devcontainer/.env && echo IDE_GID=$(id -g) >> .devcontainer/.env'",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "bmewburn.vscode-intelephense-client"
+      ]
+    }
+  }
+}

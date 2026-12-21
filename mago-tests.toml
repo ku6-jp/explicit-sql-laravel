@@ -1,0 +1,24 @@
+# テスト(tests)の lint 用の Mago の設定
+# mago.toml を受け継ぎ、テストで変える点だけを書く。
+# 使い方: `mago --config mago-tests.toml lint tests`(composer lint が、src と tests をそれぞれの設定で検査する)
+#
+# 意図: lint には規則ごとにディレクトリを除く設定がないため、テストにだけ当てはめたくない規則を、設定ファイルを分けて無効にする(2026-12-18)。
+# 効果: lint の対象を tests に指定して実行すると、下記の規則以外は mago.toml と同じ設定で検査する。
+#       整形と静的解析は、引き続き mago.toml で src と tests の両方を対象に行う。
+
+# 意図: mago.toml の設定(PHP のバージョン、minimum-fail-level、ほかの規則など)をそのまま使うため。
+# 効果: mago.toml を読み込んだうえで、このファイルに書いた設定だけを上書きする(相対パスは、このファイルのディレクトリからたどる)。
+#       設定しない場合、mago.toml の設定はまったく使われず、すべて Mago の既定になる(Mago 1.66.3 で確認)。
+extends = "mago.toml"
+
+[linter.rules]
+# 意図: テストは、確かめる振る舞いごとにメソッドを作り、データプロバイダに入力と期待値を並べるため、
+#       メソッドの数や複雑さ(分岐の数、式の量)の指標は当てはまらない。指摘されても直さないため、表示しない。
+# 効果: テストでは、これらの指摘をしない。
+#       設定しない場合、mago.toml と同じく help として表示される。
+#       excessive-nesting と too-many-properties は、mago.toml で重大度を下げておらず、テストでも直すべきものとして有効のまま残す。
+#       excessive-parameter-list も、mago.toml と同じ help のまま残す。
+#       cyclomatic-complexity と kan-defect は、mago.toml で無効にしているため、ここには書かない(2026-12-20)。
+too-many-methods = { enabled = false }
+too-many-enum-cases = { enabled = false }
+halstead = { enabled = false }

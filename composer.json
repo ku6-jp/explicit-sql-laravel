@@ -1,0 +1,66 @@
+{
+    "name": "explicit-sql/laravel",
+    "description": "SQL-first data access library for Laravel",
+    "type": "library",
+    "license": "0BSD",
+    "require": {
+        "php": "^8.6",
+        "composer-runtime-api": "^2.2",
+        "illuminate/console": "^13.0",
+        "illuminate/container": "^13.0",
+        "illuminate/database": "^13.0",
+        "illuminate/filesystem": "^13.0",
+        "illuminate/support": "^13.0"
+    },
+    "require-dev": {
+        "brick/date-time": "^0.10",
+        "carthage-software/mago": "^1.66",
+        "orchestra/testbench": "^11.5",
+        "phpunit/phpunit": "~13.4.0"
+    },
+    "suggest": {
+        "brick/date-time": "To map date, time and year-month columns to LocalDate, LocalTime, LocalDateTime and YearMonth (^0.10)"
+    },
+    "conflict": {
+        "brick/date-time": "<0.10 || >=0.11"
+    },
+    "autoload": {
+        "psr-4": {
+            "ExplicitSql\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "ExplicitSql\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "lint": [
+            "mago lint src",
+            "mago --config mago-tests.toml lint tests"
+        ],
+        "format": "mago format",
+        "format:check": "mago format --dry-run",
+        "analyze": "mago analyze",
+        "test": "phpunit --testsuite default",
+        "test:integration": "phpunit --testsuite integration"
+    },
+    "scripts-descriptions": {
+        "lint": "Mago で lint を実行する(src は mago.toml、tests は mago-tests.toml の設定で)",
+        "format": "Mago で整形する(ファイルを書き換える)",
+        "format:check": "整形が必要なファイルを表示する(書き換えない)",
+        "analyze": "Mago で静的解析を実行する",
+        "test": "PHPUnit で単体テストを実行する(DB は SQLite のメモリ上の DB だけ)",
+        "test:integration": "PHPUnit で、5つの DB に接続する結合テストを実行する"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "ExplicitSql\\ExplicitSqlServiceProvider"
+            ]
+        }
+    }
+}

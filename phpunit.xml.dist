@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         cacheDirectory=".phpunit.cache"
+         colors="true"
+         executionOrder="defects"
+         resolveDependencies="true"
+         requireCoverageMetadata="false"
+         beStrictAboutCoverageMetadata="true"
+         beStrictAboutOutputDuringTests="true"
+         failOnRisky="true"
+         failOnWarning="true"
+         failOnDeprecation="true"
+         failOnNotice="true"
+         displayDetailsOnTestsThatTriggerDeprecations="true"
+         displayDetailsOnTestsThatTriggerErrors="true"
+         displayDetailsOnTestsThatTriggerNotices="true"
+         displayDetailsOnTestsThatTriggerWarnings="true">
+    <testsuites>
+        <testsuite name="default">
+            <directory>tests</directory>
+            <exclude>tests/Integration</exclude>
+        </testsuite>
+        <!-- 5つの DB に接続する結合テスト(design.md 8.1)。composer test:integration で実行する -->
+        <testsuite name="integration">
+            <directory>tests/Integration</directory>
+        </testsuite>
+    </testsuites>
+
+    <php>
+        <!-- 結合テストの接続先。既定値は devcontainer の値で、環境変数で上書きできる -->
+        <env name="TEST_PGSQL_HOST" value="explicit-sql-laravel-postgres" force="false"/>
+        <env name="TEST_PGSQL_USERNAME" value="postgres" force="false"/>
+        <env name="TEST_PGSQL_PASSWORD" value="postgres" force="false"/>
+        <env name="TEST_MYSQL_HOST" value="explicit-sql-laravel-mysql" force="false"/>
+        <env name="TEST_MYSQL_USERNAME" value="root" force="false"/>
+        <env name="TEST_MYSQL_PASSWORD" value="mysql" force="false"/>
+        <env name="TEST_MARIADB_HOST" value="explicit-sql-laravel-mariadb" force="false"/>
+        <env name="TEST_MARIADB_USERNAME" value="root" force="false"/>
+        <env name="TEST_MARIADB_PASSWORD" value="mariadb" force="false"/>
+        <env name="TEST_SQLSRV_HOST" value="explicit-sql-laravel-sqlsrv" force="false"/>
+        <env name="TEST_SQLSRV_USERNAME" value="sa" force="false"/>
+        <env name="TEST_SQLSRV_PASSWORD" value="ZMroZOkRhZIX3UtkcQN9" force="false"/>
+    </php>
+
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+</phpunit>

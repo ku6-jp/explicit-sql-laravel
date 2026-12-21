@@ -1,0 +1,177 @@
+# Mago の設定(https://mago.carthage.software/)
+# 既定の規則を基本とし、結果を見ながら調整する。
+#
+# 重大度の扱い(CONTRIBUTING.md の「Mago」を参照):
+#   error   動作に問題が出るもの。残さない
+#   warning コーディングの健全性のために直すべきもの。残さない
+#   help    見たうえで、必要と思ったら直すもの
+#   note    特に見ない
+
+# 意図: 動作環境の下限(PHP 8.6)に合わせて解析させるため。
+# 効果: PHP 8.6 の構文と機能を前提に、構文解析、lint、静的解析を行う。
+#       設定しない場合、Mago は PHP 8.5 として解析する(Mago 1.66.3 で確認)。
+php-version = "8.6.0"
+
+[source]
+# 意図: このライブラリのコード(src)とテスト(tests)だけを検査するため。
+# 効果: lint、整形、静的解析の対象がこの2つのディレクトリになる。
+#       設定しない場合、対象のファイルがなく、何も検査しない(Mago 1.66.3 で確認)。
+#       ["."] とするとワークスペース全体が対象になり、vendor も含まれる。
+paths = ["src", "tests"]
+
+# 意図: 依存するライブラリ(PHPUnit、今後の Laravel など)のクラスを、静的解析で解決できるようにするため。
+# 効果: vendor の定義を読み込むが、検査の対象にはしない(vendor の問題は報告されない)。
+#       設定しない場合、paths の外にあるクラスが見つからず、
+#       `PHPUnit\Framework\TestCase` を継承するテストなどが non-existent-class-like のエラーになる。
+includes = ["vendor"]
+
+[formatter]
+# 意図: 自動では改行させないため。改行は、コードを書いた人が意味を持たせて入れるものと考える。
+#       今は端末の横幅を気にする必要もない。横幅の制限を無効にする設定はないため、十分に大きい値にする。
+# 効果: 長い行を、横幅に収めるために折り返さない。
+#       設定しない場合は 120 文字で、超えた行は引数や条件ごとに改行される。
+print-width = 10000
+
+# 意図: 人が入れた改行を、整形で1行にまとめさせないため(print-width と組み合わせて、改行を人に任せる)。
+# 効果: 各構文で、元のコードが改行されていれば、その改行を残す。
+#       設定しない場合(array-like 以外は既定で false)、横幅に収まる式は1行にまとめられる。
+#       print-width を大きくすると、ほぼすべての改行がまとめられる(Mago 1.66.3 で確認)。
+preserve-breaking-member-access-chain = true
+preserve-breaking-argument-list = true
+preserve-breaking-array-like = true
+preserve-breaking-parameter-list = true
+preserve-breaking-attribute-list = true
+preserve-breaking-conditional-expression = true
+preserve-breaking-condition-expression = true
+preserve-breaking-binary-expression = true
+preserve-breaking-pipe-expression = true
+
+# 意図: 表形式の位置揃えのために、1行で書いた配列を整形で改行させないため。
+# 効果: 配列の要素の位置を、空白で揃えない。
+#       設定しない場合(既定は true)、配列を要素とする配列は列が揃えられ、1行で書いたものも複数行に展開されることがある
+#       (Mago 1.66.3 で確認。`[['BlockStart', '{%'], ['Name', 'case'], ...]` が4行に展開された)。
+array-table-style-alignment = false
+
+# 意図: メソッドの並び順を、処理の流れや関連の強さで決めるため(.claude/rules/php.md)。
+#       既定でも false だが、使わないと決めたことを残し、既定値が変わっても影響を受けないよう明示する。
+# 効果: メソッドを並べ替えない。
+#       true にすると、整形でメソッドを「コンストラクタ → static → インスタンス」「public → protected → private」の順にし、
+#       同じ可視性の中を名前のアルファベット順に並べ替える。定数とプロパティは動かさない(Mago 1.66.3 で確認)。
+sort-class-methods = false
+
+# 意図: null を許す型の書き方を、型が1つなら ?T、複数の型なら T|S|null にそろえるため(.claude/rules/php.md)。
+#       既定でも "question" だが、決めた書き方であることを残し、既定値が変わっても影響を受けないよう明示する。
+# 効果: PHP のコードの型宣言で、null|string と string|null を ?string に直す。複数の型では null を最後に移す
+#       (null|int|string は int|string|null になる)。Doc コメントの中は直さない。
+#       "null_pipe" にすると、?string を null|string に直し、null|string と string|null はそのまま残す(Mago 1.66.3 で確認)。
+null-type-hint = "question"
+
+[linter]
+# lint は、src をこの設定で、tests をテスト用の設定(mago-tests.toml。この設定を受け継ぐ)で検査する(composer lint)。
+# 意図: error と warning を残さないというルールを、ツールで強制するため。
+# 効果: warning 以上の指摘があれば、`mago lint` が失敗する(終了コードが 0 以外になる)。
+#       設定しない場合は error のときだけ失敗し、warning が残っても成功する(Mago 1.66.3 で確認)。
+minimum-fail-level = "warning"
+
+[linter.rules]
+# 探したが、Mago になかった規則(Mago 1.66.3 で確認。規約として守る。.claude/rules/php.md):
+#   - クラスの要素の並び順(定数 → プロパティ → コンストラクタ → メソッド)を検査する規則
+#   - メソッドの可視性の順(public → protected → private)を検査する規則
+#     (整形の sort-class-methods は並べ替える機能で、検査ではない。上記の [formatter] を参照)
+#   - Doc コメントの中に、引数ごとの @param と、@return があるかを検査する規則
+#     (missing-docs は、Doc コメントがあるかどうかだけを見る。下記を参照)
+#   - extends / implements のクラス名を完全修飾名で書くこと、1回しか出てこないクラスを use しないことを検査する規則
+#     (逆向きの no-fully-qualified-global-class-like はある。下記を参照)
+
+# 意図: extends / implements などで、グローバルのクラスを完全修飾名(\LogicException など)で書くため(.claude/rules/php.md)。
+#       既定でも無効だが、規約と逆向きの規則であるため、有効にしないことを明示する。
+# 効果: 完全修飾名で書いたグローバルのクラスを指摘しない。
+#       有効にすると、`\LogicException` のような書き方を「use で読み込むべき」として指摘する(既定の重大度は help)。
+no-fully-qualified-global-class-like = { enabled = false }
+
+# 意図: 大きさと複雑さの指標は、実務のコード(字句解析器など)では超えることがあるが、
+#       直せるなら直したほうがよいため、見たうえで判断する help に下げる。
+#       halstead はメソッド単位で、値と閾値も表示されるため、どこを直すかがわかる。
+#       2026-12-20 に指摘された8件を検討したところ、5件はメソッドを分けると読みやすくなる箇所だった
+#       (Lexer の3メソッド、Parser::parseFunction、PlanBuilder::member。分けて直した。PlanBuilder::member は、分けた後も労力が閾値を超えている)。
+#       残りの3件は、ノードの種類ごとの短い switch(Analyzer::visitNode、TypeChecker::checkCondition)と、
+#       閾値をわずかに超えた30行のメソッド(PlanBuilder::mappedProperties)で、分けても読みやすくならないため、help のまま残す(.claude/mago-help-review.md に記録)。
+# 効果: 指摘は help として表示されるが、失敗にはならない。
+#       設定しない場合、halstead は warning、too-many-enum-cases は error になる。
+#       テストでは無効にしている(mago-tests.toml)。
+too-many-enum-cases = { level = "help" }
+halstead = { level = "help" }
+
+# 意図: cyclomatic-complexity と kan-defect は、クラス全体の合計で判定し、値も原因のメソッドも表示しない。
+#       2026-12-20 に、指摘された Generation の7クラスを読んで検討したが、指標が簡単にできる箇所を指したものはなかった
+#       (見つけた1件は、読んで見つけた重複だった)。一方で、3メソッドで約70行の ClassScanner のような小さなクラスも指摘する。
+#       また、2つの規則はほぼ同じクラスを指摘する(kan-defect の15件のうち12件が重なっていた)。
+#       help が多いと、新しく増えた指摘を読み流しやすくなるため、効果の薄いこの2つは無効にする。
+#       経緯: 当初は既定の閾値(cyclomatic-complexity は 15、kan-defect は 1.6)の help としていたが、src で計34件となったため見直した。
+#             閾値を上げる案(cyclomatic-complexity を 50 にすると7件)も検討したが、原因のメソッドがわからない点は変わらないため採らなかった。
+# 効果: クラスの複雑さを指摘しない。メソッド単位の複雑さは halstead で、入れ子の深さは excessive-nesting で指摘する。
+#       設定しない場合、どちらも error になる(閾値を超えたクラスすべて)。
+cyclomatic-complexity = { enabled = false }
+kan-defect = { enabled = false }
+
+# 意図: メソッドの数の既定の基準(10個)は敏感すぎ、直すことを勧めるほどではないクラスでも指摘されるため、基準を上げる(2026-12-18)。
+#       例: 日時の解析(DatabaseDateTime)は、1つの役割を小さな private メソッドに分けた結果、16個になった。
+#       小さなメソッドに分けることは読みやすさのために勧めたいことであり、少ない数で指摘するのは逆効果である。
+#       基準の 25 は、PHPMD の TooManyMethods の既定値に合わせた。PHPMD も、同じ理由(メソッドを適切に分けないことを促してしまう)で
+#       バージョン 2.3 で 10 から 25 に引き上げている。ほかのツールの既定値は JetBrains が 20、SonarQube が 35。
+#       極端に大きなクラスができたときに見直すきっかけとして、ほかの大きさの指標と同じく help で残す。
+#       テストのクラスは、確かめる振る舞いごとにメソッドを作るため基準を超えることがある(LexerTest、ExpanderTest)が、直さない。
+#       そのため、テストではほかの複雑さの指標とともに無効にしている(mago-tests.toml)。
+#       経緯: 当初は既定の基準のまま help にしていたが、help が増えて見直す中で一度無効にし、その後この基準で有効に戻した。
+#             lint には規則ごとにディレクトリを除く設定がないため、テストの指摘も help として残っていたが、
+#             テスト用の設定(mago-tests.toml)に分けて無効にした(2026-12-18)。
+# 効果: メソッドが25個を超えるクラス、トレイト、enum、インターフェースを help として指摘する(getter / setter とプロパティフックは数えない)。
+#       設定しない場合、メソッドが10個を超えると error になる(Mago 1.66.3 で確認。threshold を超えたときに指摘され、16個のクラスは 15 で指摘、16 で指摘なし)。
+too-many-methods = { level = "help", threshold = 25 }
+
+# 意図: コンストラクタは、readonly の値クラスでプロパティを宣言する(昇格する)ため、引数が多くなりやすい。
+#       例: BoundValue(値、オプション、引数、プロパティ、行番号、部品の名前の6個)。
+#       無効にしてもよいほどだが、極端に多いときに見直すきっかけとして、ほかの大きさの指標と同じく help で残す(2026-12-18)。
+#       基準の 10 は、PHPMD の ExcessiveParameterList の既定値と同じ。ほかのツールの既定値は SonarQube と Checkstyle が 7。
+# 効果: コンストラクタは引数が10個を超えると、それ以外の関数とメソッドは5個(threshold の既定値)を超えると、help として指摘する。
+#       level は規則の全体にかかるため、コンストラクタ以外も error から help になる。
+#       昇格した引数も、普通の引数と同じく1個と数える。昇格した引数だけを除く設定はない。
+#       設定しない場合、コンストラクタも含めて、引数が5個を超えると error になる
+#       (Mago 1.66.3 で確認。constructor-threshold はコンストラクタだけに使われ、7 にしても6個の引数のメソッドは指摘された)。
+excessive-parameter-list = { level = "help", constructor-threshold = 10 }
+
+# 意図: `str_contains($s, "\n")` のような呼び出しにまで名前付き引数を求めるのは、冗長なため。
+# 効果: リテラルを位置で渡しても指摘しない。
+#       設定しない場合、リテラルを位置で渡すと warning になる。
+literal-named-argument = { enabled = false }
+
+# 意図: else / elseif は普通に使うため。
+# 効果: else / elseif を指摘しない。
+#       設定しない場合、else / elseif は help になる。
+no-else-clause = { enabled = false }
+
+# 意図: ループの中では、早めに continue してネストを減らすことを推奨するため。
+#       厳しすぎると感じたら help に戻す。
+# 効果: ループの本体が if 文1つだけのとき、warning になる(条件を反転して continue するように求める)。
+#       設定しない場合は help になる。
+prefer-early-continue = { level = "warning" }
+
+# 意図: 関数の引数に bool を使うのは普通のことであり、避けるほどではないため。
+# 効果: 分岐に使う bool の引数を指摘しない。
+#       設定しない場合、分岐に使う bool の引数は help になる。
+no-boolean-flag-parameter = { enabled = false }
+
+# 意図: 定数、プロパティ、メソッドの引数、メソッドの戻り値には Doc コメントを書くという規約(CONTRIBUTING.md)を、
+#       ツールで検査できる範囲で強制するため。
+# 効果: 定数、プロパティ、メソッド、関数、enum のケース、static のメンバーに Doc コメントがなければ warning になる。
+#       Doc コメントがあるかどうかだけを見る。引数ごとの @param、@return があるかは検査しない
+#       (Mago 1.66.3 で確認。説明だけの Doc コメントでも通る。昇格したコンストラクタのプロパティは、
+#       コンストラクタの Doc コメントで足りる)。クラス、インターフェース、トレイト、enum そのものは既定で対象外。
+#       設定しない場合、この規則は無効である。
+missing-docs = { enabled = true, level = "warning" }
+
+[analyzer]
+# 意図: error と warning を残さないというルールを、ツールで強制するため。
+# 効果: warning 以上の指摘があれば、`mago analyze` が失敗する。
+#       設定しない場合は error のときだけ失敗する。
+minimum-fail-level = "warning"

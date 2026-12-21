@@ -1,0 +1,86 @@
+name: explicit-sql-laravel
+services:
+  postgres:
+    container_name: explicit-sql-laravel-postgres-container
+    image: postgres:17-trixie
+    hostname: explicit-sql-laravel-postgres
+    networks:
+      - project-bridge
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - TZ=Asia/Tokyo
+  mysql:
+    container_name: explicit-sql-laravel-mysql-container
+    image: mysql:9
+    hostname: explicit-sql-laravel-mysql
+    networks:
+      - project-bridge
+    volumes:
+      - mysql-data:/var/lib/mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=mysql
+      - TZ=Asia/Tokyo
+  mariadb:
+    container_name: explicit-sql-laravel-mariadb-container
+    image: mariadb:13-ubi
+    hostname: explicit-sql-laravel-mariadb
+    networks:
+      - project-bridge
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    environment:
+      - MARIADB_ROOT_PASSWORD=mariadb
+      - TZ=Asia/Tokyo
+  sqlsrv:
+    container_name: explicit-sql-laravel-sqlsrv-container
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    hostname: explicit-sql-laravel-sqlsrv
+    networks:
+      - project-bridge
+    volumes:
+      - sqlsrv-data:/var/opt/mssql
+    environment:
+      - ACCEPT_EULA=Y
+      - MSSQL_SA_PASSWORD=ZMroZOkRhZIX3UtkcQN9
+      - TZ=Asia/Tokyo
+  devcontainer:
+    container_name: explicit-sql-laravel-devcontainer
+    depends_on:
+      - postgres
+      - mysql
+      - mariadb
+      - sqlsrv
+    build:
+      context: ./devcontainer
+      args:
+        IDE_UID: ${IDE_UID:-1000}
+        IDE_GID: ${IDE_GID:-1000}
+    image: php:8.6-fpm-trixie-explicit-sql-laravel
+    volumes:
+      - ../:/workspaces/explicit-sql
+      - claude:/home/ide/.claude
+    networks:
+      - project-bridge
+networks:
+  project-bridge:
+    name: explicit-sql-laravel-bridge
+    enable_ipv6: false
+volumes:
+  postgres-data:
+    name: explicit-sql-laravel-postgres-data
+    driver: local
+  mysql-data:
+    name: explicit-sql-laravel-mysql-data
+    driver: local
+  mariadb-data:
+    name: explicit-sql-laravel-mariadb-data
+    driver: local
+  sqlsrv-data:
+    name: explicit-sql-laravel-sqlsrv-data
+    driver: local    
+  claude:
+    name: explicit-sql-laravel-claude
+    driver: local
