@@ -1,40 +1,45 @@
-# 9. DB ごとの注意
+# 9. Database notes
 
-ライブラリは、Laravel が対応する DB(PostgreSQL、MySQL、MariaDB、SQL Server、SQLite)で動く。SQL を DB の間で移せるようにすることはしない。DB 固有の機能は、そのまま使ってよい。テストと本番で DB の種類が異なる構成は、想定していない。
+English | [日本語](ja/09-databases.md)
 
-このページでは、DB ごとに気をつけることをまとめる。
+> [!NOTE]
+> This English documentation is an AI translation (Claude Code) of the Japanese original and has not been reviewed by the author. If it differs from the [Japanese version](ja/09-databases.md), the Japanese version is correct.
+
+The library works on the databases Laravel supports (PostgreSQL, MySQL, MariaDB, SQL Server, SQLite). It does not try to make SQL portable between databases. You may use database-specific features as they are. Setups where tests and production use different kinds of databases are not supported.
+
+This page collects things to watch for on each database.
 
 ## PostgreSQL
 
-- **配列の展開(IN 句)には、型を書く**(`{{ ...$ids<bigint> }}`)。書かないと例外になる。型の書き間違いは、配列が空になるまで DB のエラーにならない(3. テンプレート)。
-- **jsonb の演算子 `?`、`?|`、`?&` は、テンプレートでは `??`、`??|`、`??&` と書く**(PDO の仕様)。または `jsonb_exists()` などの関数を使う。マイグレーションでは `?` のまま書く。
-- 引用符で囲まない別名は小文字になる。`AS createdAt` は `createdat` になり、プロパティ `createdAt` に対応しない。`AS created_at` と書く。
-- `timestamptz` の値は、セッションのタイムゾーンで出力される。ライブラリは、オフセットを読んでアプリケーションのタイムゾーンに変換する。接続の設定(`config/database.php` の `timezone`)で、タイムゾーンをそろえておくとよい。
-- `timestamptz` に書き込む値には、オフセットを含めることを勧める(`#[Format('Y-m-d H:i:sP')]`)。オフセットのない値は、セッションのタイムゾーンの時刻として解釈され、アプリケーションのタイムゾーンと異なると時点がずれる。
-- 生成された ID は `RETURNING` で受け取る。
-- マイグレーションはトランザクションで包まないため、`CREATE INDEX CONCURRENTLY` や `VACUUM` を書ける。`CREATE INDEX CONCURRENTLY` が失敗すると INVALID のインデックスが残るため、再実行の前に `DROP INDEX` する。
-- JSON の組み立て: `json_build_object()`、`json_agg()`、`jsonb_build_object()`。
+- **Write a type when expanding arrays (IN lists)** (`{{ ...$ids<bigint> }}`). Without one, an exception is thrown. A typo in the type does not cause a database error until the array becomes empty (3. Templates).
+- **Write the jsonb operators `?`, `?|` and `?&` as `??`, `??|` and `??&` in templates** (a PDO rule). Alternatively, use functions such as `jsonb_exists()`. In migrations, write `?` as it is.
+- Unquoted aliases become lowercase. `AS createdAt` becomes `createdat` and does not map to the property `createdAt`. Write `AS created_at`.
+- `timestamptz` values are output in the session time zone. The library reads the offset and converts the value to the application time zone. It is a good idea to align the time zone in the connection settings (`timezone` in `config/database.php`).
+- Including the offset in values written to `timestamptz` is recommended (`#[Format('Y-m-d H:i:sP')]`). Values without an offset are interpreted as times in the session time zone, and the point in time shifts if that differs from the application time zone.
+- Receive generated IDs with `RETURNING`.
+- Migrations are not wrapped in a transaction, so you can write `CREATE INDEX CONCURRENTLY` and `VACUUM`. If `CREATE INDEX CONCURRENTLY` fails, an INVALID index remains, so `DROP INDEX` it before running again.
+- Building JSON: `json_build_object()`, `json_agg()`, `jsonb_build_object()`.
 
 ## MySQL
 
-- **`RETURNING` がない。** 生成された ID は、INSERT の後に `SELECT LAST_INSERT_ID()` を `fetchValueForWrite` で実行して受け取る(8. Eloquent から移る)。
-- **`TIMESTAMP` 型は、セッションのタイムゾーン(`time_zone`)で変換して返す。** 接続の設定の `timezone` を、アプリケーションのタイムゾーンとそろえる。`DATETIME` 型は変換されない。
-- `fetchIterator` を使っても、PDO は既定でバッファありのクエリになり、結果全体をメモリに読み込む。バッファなしのクエリ(`PDO::MYSQL_ATTR_USE_BUFFERED_QUERY`)の切り替えは、ライブラリでは扱わない。
-- `TIME` 型の、負の値や24時以降の値は、`LocalTime` で表せないため例外になる。`string` で受け取る。
-- `TINYINT(1)` を `bool` で受け取る場合、0 と 1 以外の値は例外になる。
-- 文字列の比較と LIKE は、照合順序(collation)に従う。Laravel の既定の照合順序(`utf8mb4_unicode_ci`)では、大文字と小文字を区別しない(`'a' = 'A'` は真。MariaDB も同じ)。
-- JSON の組み立て: `JSON_OBJECT()`、`JSON_ARRAYAGG()`。
+- **There is no `RETURNING`.** Receive generated IDs by executing `SELECT LAST_INSERT_ID()` with `fetchValueForWrite` after the INSERT (8. Coming from Eloquent).
+- **The `TIMESTAMP` type is converted with the session time zone (`time_zone`) before being returned.** Align `timezone` in the connection settings with the application time zone. The `DATETIME` type is not converted.
+- Even with `fetchIterator`, PDO uses buffered queries by default and reads the whole result into memory. The library does not handle switching to unbuffered queries (`PDO::MYSQL_ATTR_USE_BUFFERED_QUERY`).
+- Negative values and values of 24 hours or more in the `TIME` type cannot be represented by `LocalTime`, so they throw exceptions. Receive them as `string`.
+- When receiving `TINYINT(1)` as `bool`, values other than 0 and 1 throw exceptions.
+- String comparison and LIKE follow the collation. With Laravel's default collation (`utf8mb4_unicode_ci`), case is not distinguished (`'a' = 'A'` is true; the same applies to MariaDB).
+- Building JSON: `JSON_OBJECT()`, `JSON_ARRAYAGG()`.
 
 ## MariaDB
 
-- 生成された ID は `RETURNING` で受け取れる。
-- 日時の扱いは MySQL と同じである。
-- JSON の型は、`LONGTEXT` の別名である。
-- JSON の組み立て: `JSON_OBJECT()`、`JSON_ARRAYAGG()`。
+- Generated IDs can be received with `RETURNING`.
+- Date-times are handled the same as in MySQL.
+- The JSON type is an alias of `LONGTEXT`.
+- Building JSON: `JSON_OBJECT()`, `JSON_ARRAYAGG()`.
 
 ## SQL Server
 
-- **接続の設定に `PDO::SQLSRV_ATTR_FORMAT_DECIMALS => true` を付ける。** 付けないと、ドライバは1未満の DECIMAL と MONEY の先頭の 0 を省いた文字列を返す(`-0.25` は `'-.25'`、`0` は `'.00'`)。`string` のプロパティには、その形のまま入る(`BcMath\Number` と `float` には正しい値で入る)。
+- **Add `PDO::SQLSRV_ATTR_FORMAT_DECIMALS => true` to the connection settings.** Without it, the driver returns DECIMAL and MONEY values below 1 as strings with the leading 0 omitted (`-0.25` as `'-.25'`, `0` as `'.00'`). `string` properties receive them in that form (`BcMath\Number` and `float` receive correct values).
 
   ```php
   // config/database.php
@@ -47,31 +52,31 @@
   ],
   ```
 
-- 生成された ID は `OUTPUT INSERTED.id` で受け取る。
-- **`datetime` 型のカラムには、小数秒を3桁(`#[Format('Y-m-d H:i:s.v')]`)で書き込む。** 6桁の小数秒を付けた文字列は受け付けられない。既定の書式(`Y-m-d H:i:s`)は受け付けられる。
-- `datetime2` の7桁の小数秒は、日時のクラスでは7桁目を切り捨てる。brick/date-time の型では保持する。
-- `datetimeoffset` に書き込む値には、オフセットを含めることを勧める(`#[Format('Y-m-d H:i:sP')]`)。オフセットのない値は `+00:00` として解釈される。
-- `decimal` 型は、指数表記の文字列を受け付けない。ライブラリは、float を指数表記にせずにバインドする。ただし、JSON の中の float は指数表記になりうる(`1.0e+25` など)。JSON の中の数値を `decimal` として受け取る場合は、`BcMath\Number`(JSON の中では文字列になる)を使う。
-- LIKE では `[` もワイルドカードになる。`contains()` などは `[` もエスケープする。
-- プレースホルダは 2,099 個までである(エラーのメッセージは「最大 2100」だが、2,100 個ちょうどでは失敗する)。`rows()` で一括 INSERT する場合は、行を分ける。
-- 識別子の引用は `[order]` と書ける。テンプレートの記号と衝突しない。
-- JSON の組み立て: `FOR JSON PATH`。
+- Receive generated IDs with `OUTPUT INSERTED.id`.
+- **Write to `datetime` columns with 3 digits of fractional seconds (`#[Format('Y-m-d H:i:s.v')]`).** Strings with 6 digits of fractional seconds are not accepted. The default format (`Y-m-d H:i:s`) is accepted.
+- For the 7 digits of fractional seconds of `datetime2`, the 7th digit is truncated for date-time classes. It is kept for brick/date-time types.
+- Including the offset in values written to `datetimeoffset` is recommended (`#[Format('Y-m-d H:i:sP')]`). Values without an offset are interpreted as `+00:00`.
+- The `decimal` type does not accept strings in exponent notation. The library binds floats without exponent notation. However, floats inside JSON can be in exponent notation (such as `1.0e+25`). To receive numbers inside JSON as `decimal`, use `BcMath\Number` (it becomes a string inside JSON).
+- In LIKE, `[` is also a wildcard. `contains()` and the like also escape `[`.
+- Placeholders are limited to 2,099 (the error message says "maximum 2100", but exactly 2,100 fails). When bulk inserting with `rows()`, split the rows.
+- Identifiers can be quoted as `[order]`. This does not conflict with the template symbols.
+- Building JSON: `FOR JSON PATH`.
 
 ## SQLite
 
-- 日時の型はない。保存した文字列がそのまま返る。`Y-m-d H:i:s` に、1〜6桁の小数秒を任意で付けた形を受け入れる(オフセットは受け入れない)。
-- `NUMERIC` 型のカラムは、小数を REAL(浮動小数点数)として保存する。DECIMAL の値を正確に保ちたい場合は、`TEXT` のカラムに文字列で保存する。
-- 生成された ID は `RETURNING` で受け取れる。
-- JSON の組み立て: `json_object()`、`json_group_array()`。
+- There are no date-time types. The stored string is returned as it is. The form `Y-m-d H:i:s` with optional 1 to 6 digits of fractional seconds is accepted (offsets are not accepted).
+- Columns of the `NUMERIC` type store decimals as REAL (floating-point numbers). To keep DECIMAL values exact, store them as strings in `TEXT` columns.
+- Generated IDs can be received with `RETURNING`.
+- Building JSON: `json_object()`, `json_group_array()`.
 
-## JSON の中の日時の形
+## Date-time forms inside JSON
 
-DB の関数で日時を JSON に入れた場合の形は、DB ごとに異なる。ライブラリは、どの形も受け入れる。
+When database functions put date-times into JSON, the form differs by database. The library accepts all of them.
 
-| DB | 例 |
+| Database | Example |
 |---|---|
 | PostgreSQL | `2026-12-10T10:00:00.5+09:00` |
 | MySQL | `2026-12-10 10:00:00.000000` |
 | MariaDB | `2026-12-10 10:00:00.500` |
 | SQL Server | `2026-12-10T10:00:00.5000000+09:00` |
-| SQLite | 保存した文字列のまま |
+| SQLite | The stored string as it is |

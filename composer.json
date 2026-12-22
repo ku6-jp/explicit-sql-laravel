@@ -2,12 +2,32 @@
     "name": "explicit-sql/laravel",
     "description": "SQL-first data access library for Laravel",
     "type": "library",
+    "keywords": [
+        "laravel",
+        "sql",
+        "database",
+        "dao",
+        "sql-template",
+        "data-access"
+    ],
     "license": "0BSD",
+    "authors": [
+        {
+            "name": "Takuya Kurosawa"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/ku6-jp/explicit-sql-laravel/issues",
+        "source": "https://github.com/ku6-jp/explicit-sql-laravel"
+    },
     "require": {
         "php": "^8.6",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
         "composer-runtime-api": "^2.2",
         "illuminate/console": "^13.0",
         "illuminate/container": "^13.0",
+        "illuminate/contracts": "^13.0",
         "illuminate/database": "^13.0",
         "illuminate/filesystem": "^13.0",
         "illuminate/support": "^13.0"
@@ -19,7 +39,8 @@
         "phpunit/phpunit": "~13.4.0"
     },
     "suggest": {
-        "brick/date-time": "To map date, time and year-month columns to LocalDate, LocalTime, LocalDateTime and YearMonth (^0.10)"
+        "brick/date-time": "To map date, time and year-month columns to LocalDate, LocalTime, LocalDateTime and YearMonth (^0.10)",
+        "ext-bcmath": "To map DECIMAL columns to BcMath\\Number"
     },
     "conflict": {
         "brick/date-time": "<0.10 || >=0.11"

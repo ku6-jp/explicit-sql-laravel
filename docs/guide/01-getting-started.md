@@ -1,28 +1,33 @@
-# 1. 導入
+# 1. Getting started
 
-## インストール
+English | [日本語](ja/01-getting-started.md)
+
+> [!NOTE]
+> This English documentation is an AI translation (Claude Code) of the Japanese original and has not been reviewed by the author. If it differs from the [Japanese version](ja/01-getting-started.md), the Japanese version is correct.
+
+## Installation
 
 ```sh
 composer require explicit-sql/laravel
 ```
 
-サービスプロバイダ(`ExplicitSql\ExplicitSqlServiceProvider`)は、パッケージの自動検出で登録される。
+The service provider (`ExplicitSql\ExplicitSqlServiceProvider`) is registered by package auto-discovery.
 
-日付だけ、時刻だけ、年月だけの値を扱う場合は、brick/date-time も入れる(任意)。
+To handle date-only, time-only or year-month values, also install brick/date-time (optional).
 
 ```sh
 composer require brick/date-time:^0.10
 ```
 
-## 設定
+## Configuration
 
-設定ファイルを公開する。
+Publish the configuration file.
 
 ```sh
 php artisan vendor:publish --tag=explicit-sql-config
 ```
 
-`config/explicit-sql.php` ができる。DAO の自動実装を使う場合は、DAO を置くディレクトリを `scan_directories` に書く。既定値はなく、書かなければどこも探さない。
+This creates `config/explicit-sql.php`. To use auto-implemented DAOs, list the directories that contain your DAOs in `scan_directories`. There is no default; if you list nothing, nothing is scanned.
 
 ```php
 return [
@@ -30,7 +35,7 @@ return [
         app_path('Dao'),
     ],
 
-    // 生成物の置き場所。通常は変えなくてよい(7. デプロイ)
+    // Where generated files are placed. Usually you do not need to change this (7. Deployment)
     'generated' => [
         'manifest' => base_path('bootstrap/cache/explicit-sql.php'),
         'classes' => base_path('bootstrap/cache/explicit-sql'),
@@ -39,16 +44,16 @@ return [
 ];
 ```
 
-- サブディレクトリも探す。複数のディレクトリを書ける。
-- ディレクトリ名は自由である。`app/Dao` でなくてもよい。
+- Subdirectories are scanned too. You can list several directories.
+- The directory name is up to you. It does not have to be `app/Dao`.
 
-DB の接続は、Laravel の `config/database.php` をそのまま使う。
+Database connections are taken from Laravel's `config/database.php` as they are.
 
-## 最初の DAO
+## Your first DAO
 
-### 表を作る
+### Create a table
 
-マイグレーションも SQL で書ける(6. マイグレーション)。
+Migrations can be written in SQL too (6. Migrations).
 
 ```sh
 php artisan explicit-sql:make-migration create_products
@@ -76,11 +81,11 @@ return new class extends SqlMigration
 php artisan migrate
 ```
 
-この例は PostgreSQL の SQL である。ほかの DB では、その DB の SQL で書く。
+This example is PostgreSQL SQL. For other databases, write the SQL of that database.
 
-### データクラスを書く
+### Write a data class
 
-結果の1行を受け取るクラスを書く。カラム名は、スネークケースからキャメルケースに変換してプロパティに対応させる(`created_at` → `createdAt`)。
+Write a class that receives one row of the result. Column names are mapped to properties by converting snake_case to camelCase (`created_at` → `createdAt`).
 
 ```php
 namespace App\Rows;
@@ -94,10 +99,10 @@ final class ProductRow
 }
 ```
 
-- 値はリフレクションで設定する。コンストラクタは呼ばない。
-- プロパティの型で、値の変換が決まる(5. データクラスと型の変換)。
+- Values are set via reflection. The constructor is not called.
+- The property types determine how values are converted (5. Data classes and type conversion).
 
-### DAO を書く
+### Write a DAO
 
 ```php
 namespace App\Dao;
@@ -133,13 +138,13 @@ abstract class ProductDao extends Dao
 }
 ```
 
-- `#[AutoImplement]` は、実装クラスを生成する目印である。抽象クラスは `ExplicitSql\Dao` を継承する。
-- テンプレートは Nowdoc(`<<<'SQL'`)で書く。ダブルクォートやヒアドキュメント(`<<<SQL`)は、PHP が `$name` を展開してしまうため使わない(3. テンプレート)。
-- テンプレートの `{{ $id }}` などは、同じ名前のメソッドの引数から値を受け取る。
+- `#[AutoImplement]` marks the class for which an implementation class is generated. The abstract class extends `ExplicitSql\Dao`.
+- Write templates as nowdocs (`<<<'SQL'`). Do not use double quotes or heredocs (`<<<SQL`), because PHP would interpolate `$name` (3. Templates).
+- Placeholders such as `{{ $id }}` in the template receive their values from the method arguments of the same name.
 
-### 使う
+### Use it
 
-DAO は、コンテナから注入して使う。生成した実装クラスは、コンテナで元の型(`ProductDao`)に紐付けられている。
+Inject the DAO from the container. The generated implementation class is bound in the container to the original type (`ProductDao`).
 
 ```php
 use App\Dao\ProductDao;
@@ -155,17 +160,17 @@ final class ProductController
 }
 ```
 
-開発環境では、DAO を書き換えると、次のリクエストで実装クラスが生成し直される。本番環境では、デプロイの手順で生成しておく(7. デプロイ)。
+In the development environment, when you change a DAO, its implementation class is regenerated on the next request. In production, generate it as part of the deployment (7. Deployment).
 
-## 手書きの DAO
+## Hand-written DAOs
 
-アトリビュートを使わず、`$this->sql` で SQL を実行するメソッドを書くこともできる(2. SQL の実行)。自動実装のメソッドと、同じクラスに混ぜて書ける。
+You can also write methods that execute SQL with `$this->sql`, without attributes (2. Executing SQL). They can be mixed with auto-implemented methods in the same class.
 
 ```php
 #[AutoImplement]
 abstract class ProductDao extends Dao
 {
-    // 自動実装のメソッド(上と同じ)...
+    // Auto-implemented methods (same as above)...
 
     /** @return list<ProductRow> */
     public function cheaperThan(int $price): array
@@ -177,10 +182,10 @@ abstract class ProductDao extends Dao
 }
 ```
 
-手書きのメソッドだけの DAO は、`#[AutoImplement]` を付けずに、`Dao` を継承した具象クラスとして書く。Laravel の通常の自動解決で注入される。
+A DAO that has only hand-written methods is written as a concrete class extending `Dao`, without `#[AutoImplement]`. It is injected by Laravel's normal auto-resolution.
 
-## 次に読むもの
+## What to read next
 
-- [2. SQL の実行](02-executing-sql.md)
-- [3. テンプレート](03-templates.md)
-- [8. Eloquent から移る](08-from-eloquent.md)(Eloquent を使ってきた場合)
+- [2. Executing SQL](02-executing-sql.md)
+- [3. Templates](03-templates.md)
+- [8. Coming from Eloquent](08-from-eloquent.md) (if you have been using Eloquent)

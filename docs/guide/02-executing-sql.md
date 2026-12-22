@@ -1,19 +1,24 @@
-# 2. SQL の実行
+# 2. Executing SQL
 
-SQL を実行するのは `ExplicitSql\SqlExecutor` である。DAO の中では `$this->sql` として使う。DAO の自動実装も、生成したコードからこのクラスを使う。
+English | [日本語](ja/02-executing-sql.md)
 
-## メソッド
+> [!NOTE]
+> This English documentation is an AI translation (Claude Code) of the Japanese original and has not been reviewed by the author. If it differs from the [Japanese version](ja/02-executing-sql.md), the Japanese version is correct.
 
-メソッドは、SQL の種類ではなく、**返す結果の形**で分ける。
+SQL is executed by `ExplicitSql\SqlExecutor`. Inside a DAO, use it as `$this->sql`. Auto-implemented DAOs also use this class from the generated code.
 
-| メソッド | 返すもの | 結果が合わないとき |
+## Methods
+
+The methods are divided not by the kind of SQL but by **the shape of the result they return**.
+
+| Method | Returns | When the result does not fit |
 |---|---|---|
-| `fetchOne($class, $sql, $params)` | 1行をデータクラスにしたもの。0行なら null | 2行以上なら例外 |
-| `fetchAll($class, $sql, $params)` | 全行をデータクラスにした list | |
-| `fetchValue($type, $sql, $params)` | 1行1カラムの値 | 2行以上、2カラム以上なら例外。0行は下記 |
-| `fetchColumn($type, $sql, $params)` | 1カラムの値の list | 2カラム以上なら例外 |
-| `fetchIterator($class, $sql, $params)` | 1行ずつデータクラスにするジェネレータ | |
-| `execute($sql, $params)` | 変更した行数 | |
+| `fetchOne($class, $sql, $params)` | One row as a data class. null if there are 0 rows | Exception if there are 2 or more rows |
+| `fetchAll($class, $sql, $params)` | A list of all rows as data classes | |
+| `fetchValue($type, $sql, $params)` | The value of one row and one column | Exception if there are 2 or more rows or 2 or more columns. For 0 rows, see below |
+| `fetchColumn($type, $sql, $params)` | A list of the values of one column | Exception if there are 2 or more columns |
+| `fetchIterator($class, $sql, $params)` | A generator that converts rows into data classes one at a time | |
+| `execute($sql, $params)` | The number of affected rows | |
 
 ```php
 $user  = $this->sql->fetchOne(UserRow::class, 'SELECT id, name FROM users WHERE id = {{ $id }}', ['id' => $id]);
@@ -25,31 +30,31 @@ $rows  = $this->sql->execute('DELETE FROM sessions WHERE expires_at < {{ $now }}
 
 ### fetchOne
 
-- 0行なら null を返す。0行で例外を投げるメソッド(`firstOrFail` に当たるもの)はない。必要なら `?? throw ...` と書く。
-- 2行以上なら例外になる。先頭の1行だけが欲しい場合は、SQL に `LIMIT 1` などを書く。
+- Returns null if there are 0 rows. There is no method that throws on 0 rows (an equivalent of `firstOrFail`). If you need one, write `?? throw ...`.
+- Throws if there are 2 or more rows. If you only want the first row, write `LIMIT 1` or similar in the SQL.
 
-### fetchValue と fetchColumn の型
+### Types for fetchValue and fetchColumn
 
-結果の型は、文字列で必ず書く。PHP の型の宣言と同じ書き方ができる(`'int'`、`'?int'`、`'int|null'`、`\DateTimeImmutable::class`、`'?' . \DateTimeImmutable::class` など)。
+The result type must always be given as a string. You can write it the same way as a PHP type declaration (`'int'`, `'?int'`, `'int|null'`, `\DateTimeImmutable::class`, `'?' . \DateTimeImmutable::class`, and so on).
 
-- `fetchValue` は、0行の場合と値が NULL の場合、型が nullable なら null を返し、そうでなければ例外を投げる。`MAX()` などは `'?int'` を指定する。
-- nullable の型では、null が「行がない」のか「値が NULL」なのかを区別できない。区別したい場合は `fetchOne` を使う。
-- 静的解析では、`fetchValue` と `fetchColumn` の戻り値は `mixed` になる(型を文字列で渡すため)。型を付けたい場合は、DAO の自動実装を使う。戻り値の型を宣言でき、生成時に照合される。
+- When there are 0 rows or the value is NULL, `fetchValue` returns null if the type is nullable, and throws otherwise. For `MAX()` and the like, specify `'?int'`.
+- With a nullable type, you cannot tell whether null means "no row" or "the value is NULL". If you need to tell them apart, use `fetchOne`.
+- In static analysis, the return values of `fetchValue` and `fetchColumn` are `mixed` (because the type is passed as a string). If you want types, use auto-implemented DAOs. You can declare the return type, and it is checked at generation time.
 
 ### fetchIterator
 
-全行のデータクラスを同時にメモリに持たずに済ませるためのメソッドである。
+This method lets you avoid holding the data classes of all rows in memory at the same time.
 
 ```php
 foreach ($this->sql->fetchIterator(OrderRow::class, 'SELECT ... FROM orders ORDER BY id') as $order) {
-    // 1行ずつ処理する
+    // Process one row at a time
 }
 ```
 
-- SQL は、メソッドを呼んだ時点で実行する(ジェネレータを回し始めた時点ではない)。
-- 1回しか回せない。
-- **DB のドライバは、結果全体をメモリに読み込む場合がある**(MySQL の PDO は、既定でバッファありのクエリになる)。減らせるのは、主にデータクラスのオブジェクトのメモリである。Laravel の `cursor()` にも同じ限界がある。
-- 本当に大量のデータを扱う場合は、キーセット方式で分けて取得する。
+- The SQL is executed when the method is called (not when you start iterating the generator).
+- It can be iterated only once.
+- **The database driver may read the whole result into memory** (MySQL's PDO uses buffered queries by default). What you mainly save is the memory of the data class objects. Laravel's `cursor()` has the same limitation.
+- For truly large amounts of data, fetch in chunks with the keyset method.
 
   ```php
   $lastId = 0;
@@ -64,16 +69,16 @@ foreach ($this->sql->fetchIterator(OrderRow::class, 'SELECT ... FROM orders ORDE
 
 ### execute
 
-行を返さない SQL を実行し、変更した行数を返す。常に書き込み用の接続を使う。
+Executes SQL that returns no rows, and returns the number of affected rows. It always uses the write connection.
 
-## 書き込み用の接続(ForWrite)
+## The write connection (ForWrite)
 
-Laravel の read / write の設定で接続を分けている場合、`fetch` 系のメソッドは読み込み用の接続(レプリカ)を使う。次の SQL は、書き込み用の接続で実行しなければならない。
+If you separate connections with Laravel's read / write configuration, the `fetch` methods use the read connection (replica). The following SQL must be executed on the write connection:
 
-- `INSERT ... RETURNING` など、書き込みと同時に結果を返す SQL
+- SQL that writes and returns results at the same time, such as `INSERT ... RETURNING`
 - `SELECT ... FOR UPDATE`
 
-そのため、各メソッドに `ForWrite` 版がある(`fetchOneForWrite`、`fetchAllForWrite`、`fetchValueForWrite`、`fetchColumnForWrite`、`fetchIteratorForWrite`)。
+For this reason, each method has a `ForWrite` version (`fetchOneForWrite`, `fetchAllForWrite`, `fetchValueForWrite`, `fetchColumnForWrite`, `fetchIteratorForWrite`).
 
 ```php
 $id = $this->sql->fetchValueForWrite('int', <<<'SQL'
@@ -81,17 +86,17 @@ $id = $this->sql->fetchValueForWrite('int', <<<'SQL'
     SQL, ['name' => $name]);
 ```
 
-ForWrite 版は、実行した後に、書き込みがあったことを Laravel の接続に知らせる。`sticky` の設定がある場合、同じリクエストのその後の読み込みは、書き込み用の接続で行われる。
+After executing, the ForWrite versions tell Laravel's connection that a write has happened. With the `sticky` setting, later reads in the same request use the write connection.
 
-**read / write の接続を分けていない場合も、書き込みを伴う SQL と `SELECT ... FOR UPDATE` には、ForWrite 版を使う。**
+**Even if you do not separate read / write connections, use the ForWrite versions for SQL that writes, and for `SELECT ... FOR UPDATE`.**
 
-- 後から接続を分けても、コードを変えずに正しく動く。
-- 接続を分けていなければ、ForWrite のない版(`fetchValue` など)でも `INSERT ... RETURNING` は実行できてしまう。しかし、そう書くことは勧めない。ForWrite 版があるのに、ないほうで書き込んでいると、読む人が意図を取り違える。
-- ライブラリは SQL を解析しないため、この使い分けは検査しない。
+- If you separate the connections later, the code keeps working correctly without changes.
+- Without separate connections, `INSERT ... RETURNING` can be executed with the versions without ForWrite (such as `fetchValue`). However, writing it that way is not recommended. If there is a ForWrite version but you write with the other one, readers will misunderstand your intent.
+- The library does not parse SQL, so it does not check this choice.
 
-## パラメータ
+## Parameters
 
-手書きの実装では、パラメータを連想配列で渡す。キーはテンプレートの変数名(`$` を除いたもの)である。
+In hand-written implementations, pass the parameters as an associative array. The keys are the template variable names (without the `$`).
 
 ```php
 $this->sql->fetchAll(UserRow::class, <<<'SQL'
@@ -99,25 +104,25 @@ $this->sql->fetchAll(UserRow::class, <<<'SQL'
     SQL, ['status' => $status, 'limit' => $limit]);
 ```
 
-名前を2回書く手間は、PHP の `compact()` で減らせる。
+PHP's `compact()` saves you from writing the names twice.
 
 ```php
 $this->sql->fetchAll(UserRow::class, '...', compact('status', 'limit'));
 ```
 
-パラメータは、実行時に厳格に検査する。
+Parameters are checked strictly at runtime.
 
-- テンプレートが参照する変数が配列にない場合は、例外になる。値が null であることと、キーがないことは区別する。
-- 配列に渡したパラメータが、テンプレートで1度も使われない場合も、例外になる。
-- 検査は、テンプレート全体を対象にする。実行されなかった `{% if %}` の分岐の中の参照も、配列になければ例外になる。テストで通らなかった分岐の書き間違いも見つかる。
+- If a variable referenced by the template is not in the array, an exception is thrown. A null value and a missing key are distinguished.
+- If a parameter passed in the array is never used in the template, an exception is thrown as well.
+- The check covers the whole template. A reference inside a `{% if %}` branch that was not executed also throws if it is not in the array. Typos in branches that your tests did not go through are found too.
 
-存在しない変数を「偽」とみなすと、`WHERE` の条件が消えて全件を対象にした SQL が黙って実行されうるため、このように厳しくしている。
+This strictness exists because treating a missing variable as "false" could silently drop a `WHERE` condition and execute SQL that targets every row.
 
-手書きの実装では、パラメータの名前と型を静的に検査する手段はない。型の安全性を重視する場合は、DAO の自動実装を使う(4. DAO の自動実装)。
+In hand-written implementations, there is no way to check parameter names and types statically. If type safety matters to you, use auto-implemented DAOs (4. Auto-implemented DAOs).
 
-## SQL を実行せずに確かめる(render)
+## Checking without executing SQL (render)
 
-テンプレートを、SQL とバインド値に変換した結果を得る。DB には接続しない。テンプレートの単体テストやデバッグに使う。
+Gets the result of converting a template into SQL and bound values. It does not connect to the database. Use it for unit testing and debugging templates.
 
 ```php
 $rendered = $this->sql->render('SELECT * FROM users WHERE id IN ({{ ...$ids }})', ['ids' => [1, 2]]);
@@ -125,11 +130,11 @@ $rendered->sql;       // 'SELECT * FROM users WHERE id IN (?, ?)'
 $rendered->bindings;  // [1, 2]
 ```
 
-バインド値は、型の変換(日時の書式など)を済ませた後の、実際に DB に渡す値である。
+The bound values are the values actually passed to the database, after type conversion (date-time formatting and so on).
 
-## 手書きの DAO
+## Hand-written DAOs
 
-`ExplicitSql\Dao` を継承し、`$this->sql` を使うメソッドを書く。
+Extend `ExplicitSql\Dao` and write methods that use `$this->sql`.
 
 ```php
 use ExplicitSql\Dao;
@@ -149,16 +154,16 @@ final class ReportDao extends Dao
 }
 ```
 
-- `Dao` のコンストラクタは `SqlExecutor` を受け取る。DAO を Laravel のコンテナから取得すれば、既定の接続の `SqlExecutor` が注入される。
-- 独自のコンストラクタを書く場合は、`parent::__construct($sql)` を呼ぶ。
-- メソッドの名前や形は自由である。ライブラリはメソッドの名前に依存しない。
-- 想定する使い方は「1メソッド1SQL」である(ライブラリでは強制しない)。
+- The constructor of `Dao` receives a `SqlExecutor`. If you get the DAO from Laravel's container, a `SqlExecutor` for the default connection is injected.
+- If you write your own constructor, call `parent::__construct($sql)`.
+- Method names and shapes are up to you. The library does not depend on method names.
+- The intended usage is "one method, one SQL" (the library does not enforce it).
 
-コンテナを使わない場面では、`new SqlExecutor($connection, $databaseManager, $timezone)` で作れる(Laravel の接続、`DatabaseManager`、アプリケーションのタイムゾーン)。
+Where you do not use the container, you can create one with `new SqlExecutor($connection, $databaseManager, $timezone)` (a Laravel connection, the `DatabaseManager`, and the application time zone).
 
-## DB の接続を指定する
+## Specifying the database connection
 
-既定の接続以外を使う DAO には、`#[Connection]` を付ける。名前は `config/database.php` の接続名である。
+Add `#[Connection]` to a DAO that uses a connection other than the default. The name is a connection name in `config/database.php`.
 
 ```php
 use ExplicitSql\Attributes\Connection;
@@ -170,13 +175,13 @@ final class EventDao extends Dao
 }
 ```
 
-- 手書きの DAO、自動実装の DAO、インターフェースで宣言した DAO のいずれにも使える。
-- 親クラスとインターフェースに付けたものも読む。異なる接続名が2つ以上見つかった場合は、例外(`DaoDefinitionException`)になる。
-- Laravel の `Illuminate\Database\Connection` と名前が同じである。同じファイルで両方を使う場合は、`use ... as ...` で別名を付ける。
+- It works for hand-written DAOs, auto-implemented DAOs, and DAOs declared as interfaces.
+- Attributes on parent classes and interfaces are read too. If two or more different connection names are found, an exception (`DaoDefinitionException`) is thrown.
+- It has the same name as Laravel's `Illuminate\Database\Connection`. If you use both in the same file, give one an alias with `use ... as ...`.
 
-## トランザクション
+## Transactions
 
-ライブラリにはトランザクションの機能がない。DAO より1つ上のレイヤー(サービスなど)で、Laravel の接続の `transaction()` を使う。入れ子(セーブポイント)、デッドロック時のやり直し、`afterCommit` もそのまま使える。
+The library has no transaction feature. Use the `transaction()` of Laravel's connection one layer above the DAO (in a service or similar). Nesting (savepoints), retries on deadlock, and `afterCommit` work as they are.
 
 ```php
 final class OrderService
@@ -198,37 +203,37 @@ final class OrderService
 }
 ```
 
-**`#[Connection]` を指定した DAO は、既定の接続のトランザクションに含まれない。** 既定の接続で `transaction()` を始めても、`#[Connection('analytics')]` の DAO の SQL はトランザクションの外で実行される。その DAO と同じ接続で、トランザクションを始める。
+**A DAO with `#[Connection]` is not included in a transaction on the default connection.** Even if you start `transaction()` on the default connection, the SQL of a `#[Connection('analytics')]` DAO is executed outside the transaction. Start the transaction on the same connection as that DAO.
 
-## Laravel の機能との関係
+## Relationship with Laravel features
 
-SQL は、Laravel の接続の `select()` / `cursor()` / `affectingStatement()` で実行する。そのため、次の機能がそのまま動く。
+SQL is executed with the `select()` / `cursor()` / `affectingStatement()` of Laravel's connection. Therefore the following features work as they are:
 
-- クエリログ(`DB::enableQueryLog()`)、`DB::listen()`、`QueryExecuted` イベント(Telescope、Debugbar、Pulse など)
+- The query log (`DB::enableQueryLog()`), `DB::listen()`, and the `QueryExecuted` event (Telescope, Debugbar, Pulse and others)
 - `DB::whenQueryingForLongerThan()`
-- 接続が切れた場合の再接続(トランザクションの外の場合)
-- read / write の接続の切り替えと `sticky`
+- Reconnecting when the connection is lost (outside a transaction)
+- Switching between read / write connections, and `sticky`
 
-Laravel の例外(`QueryException`、`UniqueConstraintViolationException` など)は、包まずにそのまま投げる。一意制約の違反を捕まえる既存のコードは、そのまま使える。
+Laravel's exceptions (`QueryException`, `UniqueConstraintViolationException` and so on) are thrown as they are, without wrapping. Existing code that catches unique constraint violations keeps working.
 
 ### pretend()
 
-`DB::pretend()` の中では SQL が実行されず、結果は空になる。そのため、null を許さない `fetchValue` などは例外になる。`fetchIterator` は PHP の `Error` になる(Laravel の `cursor()` と同じ)。DAO の SQL を確かめたい場合は、`pretend()` ではなく、クエリログや `DB::listen()` を使う。
+Inside `DB::pretend()`, SQL is not executed and the results are empty. Therefore methods such as a non-nullable `fetchValue` throw exceptions. `fetchIterator` causes a PHP `Error` (the same as Laravel's `cursor()`). To check the SQL of a DAO, use the query log or `DB::listen()` instead of `pretend()`.
 
-## 例外
+## Exceptions
 
-ライブラリが投げる例外は、すべて `ExplicitSql\Exceptions\ExplicitSqlException` を実装している。`catch (ExplicitSqlException $e)` でまとめて捕まえられる。
+All exceptions thrown by the library implement `ExplicitSql\Exceptions\ExplicitSqlException`. You can catch them all with `catch (ExplicitSqlException $e)`.
 
-| 例外 | 継承 | 起きる場面 |
+| Exception | Extends | When |
 |---|---|---|
-| `SqlTemplateSyntaxException` | `LogicException` | テンプレートの構文の誤り。部品が見つからないなども含む |
-| `SqlTemplateParameterException` | `InvalidArgumentException` | パラメータの過不足、LIKE や IN に null を渡した、変換できない値を渡したなど |
-| `DataClassDefinitionException` | `LogicException` | データクラスの定義の誤り(型の宣言がない、ユニオン型など)。`fetchValue` の型の文字列の誤りも含む |
-| `ResultMappingException` | `UnexpectedValueException` | 結果が合わない(足りないカラム、同じ名前のカラム、変換できない値、NULL を nullable でないプロパティに入れる、`fetchOne` で2行以上など) |
-| `DaoDefinitionException` | `LogicException` | DAO の定義の誤り。自動実装の生成時の誤りも含む |
-| `DaoGenerationException` | `RuntimeException` | DAO の生成物を用意できない(7. デプロイ) |
-| `MigrationDefinitionException` | `LogicException` | マイグレーションの定義の誤り |
-| `RollbackNotSupportedException` | `LogicException` | マイグレーションのロールバックを実行した |
-| `InternalErrorException` | `LogicException` | ライブラリの不具合 |
+| `SqlTemplateSyntaxException` | `LogicException` | Syntax errors in a template, including a fragment that cannot be found |
+| `SqlTemplateParameterException` | `InvalidArgumentException` | Missing or extra parameters, null passed to LIKE or IN, a value that cannot be converted, and so on |
+| `DataClassDefinitionException` | `LogicException` | Mistakes in a data class definition (no type declaration, a union type, and so on), including mistakes in the type string of `fetchValue` |
+| `ResultMappingException` | `UnexpectedValueException` | The result does not fit (missing columns, duplicate column names, a value that cannot be converted, NULL into a non-nullable property, 2 or more rows in `fetchOne`, and so on) |
+| `DaoDefinitionException` | `LogicException` | Mistakes in a DAO definition, including mistakes found when generating an auto-implemented DAO |
+| `DaoGenerationException` | `RuntimeException` | The generated files for DAOs cannot be prepared (7. Deployment) |
+| `MigrationDefinitionException` | `LogicException` | Mistakes in a migration definition |
+| `RollbackNotSupportedException` | `LogicException` | A migration rollback was executed |
+| `InternalErrorException` | `LogicException` | A bug in the library |
 
-例外のメッセージは英語である。テンプレートの誤りでは、行番号と、部品の中なら部品の名前がメッセージに入る。
+Exception messages are in English. For template mistakes, the message includes the line number and, inside a fragment, the name of the fragment.

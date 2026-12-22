@@ -1,92 +1,97 @@
-# 3. テンプレート
+# 3. Templates
 
-SQL はテンプレートとして書く。ライブラリはテンプレートを解析し、SQL とバインド値に変換して実行する。
+English | [日本語](ja/03-templates.md)
 
-## 区切り
+> [!NOTE]
+> This English documentation is an AI translation (Claude Code) of the Japanese original and has not been reviewed by the author. If it differs from the [Japanese version](ja/03-templates.md), the Japanese version is correct.
 
-| 区切り | 用途 | 例 |
+SQL is written as a template. The library parses the template, converts it into SQL and bound values, and executes it.
+
+## Delimiters
+
+| Delimiter | Purpose | Example |
 |---|---|---|
-| `{{ }}` | 値の埋め込み | `WHERE id = {{ $id }}` |
-| `{% %}` | 制御構文 | `{% if $name !== null %}` |
-| `{# #}` | テンプレートのコメント(出力しない) | `{# 削除済みを除く #}` |
+| `{{ }}` | Embedding values | `WHERE id = {{ $id }}` |
+| `{% %}` | Control structures | `{% if $name !== null %}` |
+| `{# #}` | Template comments (not output) | `{# exclude deleted rows #}` |
 
-- 区切りの内側は、PHP の書き方に寄せている。変数には `$` を付け、`&&`、`||`、`!`、`=== null` を使う。
-- 区切りの外側は、SQL としてそのまま出力する。テンプレートは SQL の構造(文字列リテラルやコメント)を認識しない。SQL のコメント(`--`、`/* */`)の中の `{{ }}` も、テンプレートとして解釈される。出力したくないコメントは `{# #}` で書く。
-- 制御構文やコメントだけの行は、行ごと出力から取り除く。クエリログが読みやすくなる。
+- Inside the delimiters, the syntax follows PHP. Variables have a `$`, and you use `&&`, `||`, `!` and `=== null`.
+- Outside the delimiters, the text is output as SQL as it is. Templates do not recognize the structure of SQL (string literals or comments). `{{ }}` inside SQL comments (`--`, `/* */`) is also interpreted as template syntax. Write comments that you do not want to output with `{# #}`.
+- Lines that contain only control structures or comments are removed from the output entirely. This makes the query log easier to read.
 
-## Nowdoc で書く
+## Write templates as nowdocs
 
-テンプレートは、必ず Nowdoc(`<<<'SQL'`)かシングルクォートで書く。
+Always write templates as nowdocs (`<<<'SQL'`) or in single quotes.
 
 ```php
-// よい
+// Good
 $this->sql->fetchOne(UserRow::class, <<<'SQL'
     SELECT id, name FROM users WHERE id = {{ $id }}
     SQL, ['id' => $id]);
 
-// だめ: ヒアドキュメントとダブルクォートは、PHP が $id を展開する
+// Bad: in heredocs and double quotes, PHP interpolates $id
 $this->sql->fetchOne(UserRow::class, <<<SQL
     SELECT id, name FROM users WHERE id = {{ $id }}
     SQL, ['id' => $id]);
 ```
 
-ヒアドキュメントで書くと、テンプレートは `{{ 1 }}` のように `$` のない形になる。テンプレートの変数には `$` が必須なので、多くの場合は構文エラーになって気づける。しかし、展開された値がたまたまテンプレートとして正しい文字列を含んでいると、構文エラーにならない。値が利用者の入力であれば、**SQL インジェクションになりうる**。
+With a heredoc, the template ends up in a form without `$`, such as `{{ 1 }}`. Template variables require a `$`, so in most cases this becomes a syntax error and you notice. However, if the interpolated value happens to contain a string that is valid template syntax, there is no syntax error. If the value is user input, **this can lead to SQL injection**.
 
-DAO の自動実装では、アトリビュートの引数に変数を展開するヒアドキュメントを書くと PHP のコンパイルエラーになるため、この問題は起きない。
+With auto-implemented DAOs, this problem does not occur, because a heredoc that interpolates variables in an attribute argument is a PHP compile error.
 
-## 値の埋め込み
+## Embedding values
 
 ```sql
 WHERE u.id = {{ $id }}
 ```
 
-値は、必ずプレースホルダ(`?`)とバインド値になる。文字列として SQL に埋め込むことはない。
+Values always become placeholders (`?`) and bound values. They are never embedded into SQL as strings.
 
-### プロパティと配列の要素
+### Properties and array elements
 
 ```sql
 INSERT INTO users (name, email) VALUES ({{ $user->name }}, {{ $user->email }})
 UPDATE users SET name = {{ $row['name'] }} WHERE id = {{ $row['id'] }}
 ```
 
-- つなげて書ける(`$order->customer->name`、`$row['address']['city']`)。
-- 存在しないプロパティや要素は、例外になる。途中の値が null の場合も例外になる。null 安全な参照(`?->`)はない。
-- 配列の要素の `[...]` に書けるのは、文字列と整数のリテラルだけである(`$row[$key]` は書けない)。
-- プロパティは通常のプロパティアクセスで読む。`get` フックの仮想プロパティも参照できる。
+- They can be chained (`$order->customer->name`, `$row['address']['city']`).
+- A property or element that does not exist throws an exception. So does a null value along the way. There is no null-safe access (`?->`).
+- Only string and integer literals can be written inside the `[...]` of an array element (`$row[$key]` cannot be written).
+- Properties are read with normal property access. Virtual properties with `get` hooks can also be referenced.
 
-### 値の変換
+### Value conversion
 
-値の型によって、バインドする値に変換する(5. データクラスと型の変換)。
+Values are converted into bound values according to their type (5. Data classes and type conversion).
 
-| PHP の値 | バインドする値 |
+| PHP value | Bound value |
 |---|---|
-| int / string / null | そのまま |
-| float | 値を正確に表す最短の表記の文字列(指数表記にしない) |
-| bool | 1 / 0(Laravel の変換) |
-| `DateTimeInterface` | アプリケーションのタイムゾーンの `Y-m-d H:i:s`(小数秒なし) |
-| brick/date-time の型 | `LocalDate` は `Y-m-d`、`LocalTime` は `H:i:s`、`LocalDateTime` は `Y-m-d H:i:s`、`YearMonth` は整数の `YYYYMM` |
+| int / string / null | As is |
+| float | The shortest string that represents the value exactly (no exponent notation) |
+| bool | 1 / 0 (Laravel's conversion) |
+| `DateTimeInterface` | `Y-m-d H:i:s` in the application time zone (no fractional seconds) |
+| brick/date-time types | `LocalDate` as `Y-m-d`, `LocalTime` as `H:i:s`, `LocalDateTime` as `Y-m-d H:i:s`, `YearMonth` as the integer `YYYYMM` |
 | BackedEnum | `->value` |
-| `BcMath\Number` | 文字列 |
-| `DatabaseValue` を実装した型 | `toDatabase()` の値 |
-| それ以外のオブジェクト、配列 | 例外(`__toString()` があっても、暗黙に文字列にしない) |
+| `BcMath\Number` | A string |
+| Types implementing `DatabaseValue` | The value of `toDatabase()` |
+| Other objects, arrays | An exception (even with `__toString()`, they are not implicitly converted to strings) |
 
-## オプション
+## Options
 
-値の埋め込みに、PHP の関数呼び出しの形でオプションを指定する。
+Options are specified on an embedded value in the form of a PHP function call.
 
-| オプション | 用途 | 例 |
+| Option | Purpose | Example |
 |---|---|---|
-| `contains($v)` / `startsWith($v)` / `endsWith($v)` | LIKE の部分一致 / 前方一致 / 後方一致 | `name LIKE {{ contains($name) }}` |
-| `format($v, '書式')` | 日時の書式 | `{{ format($at, 'Y-m-d H:i:s.u') }}` |
-| `json($v)` | JSON にする | `settings = {{ json($settings) }}` |
-| `cast($v, \完全修飾名::class)` | 変換クラスを使う | `{{ cast($price, \App\Casts\MoneyCaster::class) }}` |
-| `identifier($v)` | 部品の中で、識別子の引数を埋め込む | 下記の「部品」 |
-| `rows($rows, '項目', ...)` | 複数の行の展開 | 下記の「行の展開」 |
+| `contains($v)` / `startsWith($v)` / `endsWith($v)` | LIKE matching anywhere / at the start / at the end | `name LIKE {{ contains($name) }}` |
+| `format($v, 'format')` | Date-time format | `{{ format($at, 'Y-m-d H:i:s.u') }}` |
+| `json($v)` | Convert to JSON | `settings = {{ json($settings) }}` |
+| `cast($v, \FullyQualifiedName::class)` | Use a caster class | `{{ cast($price, \App\Casts\MoneyCaster::class) }}` |
+| `identifier($v)` | Embed an identifier argument inside a fragment | See "Fragments" below |
+| `rows($rows, 'field', ...)` | Expand multiple rows | See "Expanding rows" below |
 
-- オプションは入れ子にできない(`contains(cast(...))` は書けない)。
-- 呼べるのは、上の名前だけである。任意の関数は呼べない。
-- `cast()` のクラス名は、テンプレートの文字列の中に書くため `use` が効かない。先頭に `\` を付けた完全修飾名で書く。
-- データクラスのプロパティに付けたアトリビュート(`#[Format]` など)よりも、テンプレートのオプションが優先される。
+- Options cannot be nested (`contains(cast(...))` cannot be written).
+- Only the names above can be called. Arbitrary functions cannot be called.
+- The class name in `cast()` is written inside the template string, so `use` does not apply. Write the fully qualified name with a leading `\`.
+- Options in the template take precedence over the attributes on data class properties (`#[Format]` and so on).
 
 ### LIKE
 
@@ -94,41 +99,41 @@ UPDATE users SET name = {{ $row['name'] }} WHERE id = {{ $row['id'] }}
 WHERE name LIKE {{ contains($name) }}
 ```
 
-値に含まれる `%`、`_`、エスケープ文字(SQL Server では `[` も)をエスケープし、`%` を付けてバインドする。ESCAPE 句も出力する(`name LIKE ? ESCAPE '!'`)。ユーザーの入力に `%` が含まれていても、その文字そのものを探す。5つの DB と PostgreSQL の `ILIKE` で動く。
+`%`, `_` and the escape character in the value (and `[` on SQL Server) are escaped, `%` is added, and the value is bound. The ESCAPE clause is output too (`name LIKE ? ESCAPE '!'`). Even if user input contains `%`, the character itself is searched for. It works on the five databases and with PostgreSQL's `ILIKE`.
 
-- 値が null の場合は例外になる。`LIKE NULL` は黙って0件になるためである。null なら条件を付けない場合は、`{% if $name !== null %}` で囲む。
-- 値が文字列でない場合(int など)も例外になる。`DatabaseValue` などの値オブジェクトは、変換した結果が文字列なら使える。
+- A null value throws an exception, because `LIKE NULL` silently matches 0 rows. If you want no condition when the value is null, wrap it in `{% if $name !== null %}`.
+- A value that is not a string (such as int) also throws. Value objects such as `DatabaseValue` can be used if the converted result is a string.
 
-## 配列の展開(IN 句)
+## Expanding arrays (IN lists)
 
 ```sql
 WHERE id IN ({{ ...$ids }})
 ```
 
-`[1, 2, 3]` は `IN (?, ?, ?)` になる。
+`[1, 2, 3]` becomes `IN (?, ?, ?)`.
 
-- **空の配列は、空集合になる。** `IN` はどの行にも一致せず、`NOT IN` はすべての行に一致する。他の条件と `AND` / `OR` で組み合わせても正しく動く。
-- null は例外になる。配列の要素に null がある場合も例外になる(`NOT IN (1, NULL)` は、すべての行を黙って除くため)。
-- 配列以外の値も例外になる。逆に、通常の埋め込み(`{{ $ids }}`)に配列を渡しても例外になる。
+- **An empty array becomes the empty set.** `IN` matches no rows, and `NOT IN` matches all rows. It works correctly when combined with other conditions using `AND` / `OR`.
+- null throws an exception. So does a null element in the array (because `NOT IN (1, NULL)` silently excludes all rows).
+- A value that is not an array also throws. Conversely, passing an array to a normal embedding (`{{ $ids }}`) also throws.
 
-### PostgreSQL では型を書く
+### On PostgreSQL, write the type
 
-PostgreSQL では、配列の展開に型を書く。書かないと例外になる。
+On PostgreSQL, write a type when expanding an array. Without one, an exception is thrown.
 
 ```sql
 WHERE id IN ({{ ...$ids<bigint> }})
 WHERE code IN ({{ ...$codes<text> }})
 ```
 
-空の配列は `SELECT CAST(NULL AS bigint) WHERE 1 = 0` に置き換える。PostgreSQL では、型のない NULL を列と比べられないためである。
+An empty array is replaced with `SELECT CAST(NULL AS bigint) WHERE 1 = 0`, because PostgreSQL cannot compare an untyped NULL with a column.
 
-- 型は、比べる列と比べられる型であればよい(integer の列に bigint は動く。uuid の列に text はエラーになる)。
-- 配列が空でないときは、型を使わない。そのため、**型の書き間違いは、配列が空になるまで DB のエラーにならない。**
-- PostgreSQL 以外の DB では、型を書くと例外になる。
+- The type only has to be comparable with the column (bigint works with an integer column; text with a uuid column is an error).
+- When the array is not empty, the type is not used. Therefore **a typo in the type does not cause a database error until the array becomes empty.**
+- On databases other than PostgreSQL, writing a type throws an exception.
 
-### 「null は条件なし、空の配列は空集合」
+### "null means no condition, an empty array means the empty set"
 
-絞り込まない場合は null を渡し、テンプレートで IN 句ごと出力しないようにする。
+If you do not want to filter, pass null and do not output the IN list at all in the template.
 
 ```sql
 WHERE 1 = 1
@@ -137,7 +142,7 @@ WHERE 1 = 1
   {% endif %}
 ```
 
-## 行の展開(一括 INSERT)
+## Expanding rows (bulk INSERT)
 
 ```php
 $this->sql->execute(<<<'SQL'
@@ -145,15 +150,15 @@ $this->sql->execute(<<<'SQL'
     SQL, ['users' => $users]);
 ```
 
-`(?, ?, ?), (?, ?, ?), ...` に展開する。
+This expands to `(?, ?, ?), (?, ?, ?), ...`.
 
-- 項目の名前は必ず書く。書いた順に、各行の値を並べる。INSERT の列の並びと目で照らし合わせられるようにするためである。
-- 名前は PHP 側の名前である。行がオブジェクトなら公開プロパティの名前(`createdAt`)、配列ならキー。
-- 書いていないプロパティやキーは無視する。データクラスをそのまま渡せる。
-- **空の配列は例外になる。** 空になりうる場合は、呼び出し側で `if ($users !== [])` と確かめる。
-- 行の中の値の null は、NULL としてバインドする。配列そのものや行が null の場合は例外になる。
-- 行がデータクラスなら、プロパティのアトリビュート(`#[Format]`、`#[Json]` など)も使う。
-- **プレースホルダの数には、DB ごとに上限がある**(SQL Server は 2,099 個まで、PostgreSQL、MySQL、MariaDB は 65,535 個まで)。ライブラリは検査しない。行が多くなりうる場合は、分けて実行する。
+- Always write the field names. The values of each row are arranged in the order written, so that you can visually match them against the column list of the INSERT.
+- The names are PHP-side names: the public property names (`createdAt`) if the rows are objects, or the keys if they are arrays.
+- Properties and keys that are not written are ignored. You can pass data classes as they are.
+- **An empty array throws an exception.** If it can be empty, check `if ($users !== [])` on the caller side.
+- A null value inside a row is bound as NULL. If the array itself or a row is null, an exception is thrown.
+- If the rows are data classes, the property attributes (`#[Format]`, `#[Json]` and so on) are used too.
+- **Each database limits the number of placeholders** (up to 2,099 on SQL Server, up to 65,535 on PostgreSQL, MySQL and MariaDB). The library does not check this. If there can be many rows, execute in chunks.
 
   ```php
   foreach (array_chunk($users, 500) as $chunk) {
@@ -161,9 +166,9 @@ $this->sql->execute(<<<'SQL'
   }
   ```
 
-1行ずつ INSERT するより、大幅に速い。`FROM (VALUES ...) AS v(...)` を使った一括 UPDATE にも使える。
+This is much faster than inserting one row at a time. It can also be used for bulk UPDATEs with `FROM (VALUES ...) AS v(...)`.
 
-## 条件分岐
+## Conditional branches
 
 ```sql
 {% if $name !== null %}
@@ -177,17 +182,17 @@ $this->sql->execute(<<<'SQL'
 {% endif %}
 ```
 
-条件に書けるのは、次のものだけである。
+Only the following can be written in a condition:
 
-- bool の変数(`{% if $active %}`)。値が bool でなければ例外になる。PHP の truthy / falsy(`'0'` や `0` を偽とみなす)は使わない。
-- null の判定(`$x === null` / `$x !== null`)。null は右に書く。
-- `!`、`&&`、`||`、括弧。`&&` と `||` を混ぜる場合は、括弧が必須である。`!` の直後に null の判定を書く場合も、括弧が必須である(`!($x === null)`)。
+- A bool variable (`{% if $active %}`). If the value is not a bool, an exception is thrown. PHP's truthy / falsy (treating `'0'` or `0` as false) is not used.
+- A null check (`$x === null` / `$x !== null`). Write null on the right.
+- `!`, `&&`, `||` and parentheses. Parentheses are required when mixing `&&` and `||`. They are also required when a null check directly follows `!` (`!($x === null)`).
 
-比較演算や関数呼び出しは書けない。必要な判定は、PHP の側で bool に計算してから渡す。`else if` はない。`if` を入れ子にする。
+Comparison operators and function calls cannot be written. Compute the check you need as a bool in PHP and pass it in. There is no `else if`; nest `if`s instead.
 
-## 候補からの選択(match)
+## Choosing from candidates (match)
 
-ソートの列や向きなど、バインドできない識別子やキーワードを切り替える。
+Switches identifiers and keywords that cannot be bound, such as sort columns and directions.
 
 ```sql
 ORDER BY
@@ -202,18 +207,18 @@ ORDER BY
   {% endmatch %}
 ```
 
-- 値は、どの候補を選ぶかの判定にだけ使い、SQL には入れない。SQL に入るのは、テンプレートに書いた候補だけである。
-- PHP の `match` 式と同じく、厳密な比較(`===`)で、フォールスルーはない。どれにも一致せず `{% default %}` もなければ例外になる。
-- `case` は、PHP の `match` 式にはないキーワードである。分岐の中身が SQL の断片なので、分岐の始まりを示すために書く。
-- case のラベルは、シングルクォートの文字列か整数で書く。1つの match の中で、文字列と整数を混ぜられない。
-- 値は int / string / null に限る。null はどの case にも一致しない(`{% default %}` があればそこに進む)。
-- 値の型は、case のラベルの型と同じでなければならない(ラベルが文字列なら string)。違えば、`{% default %}` があっても例外になる。渡す値の誤りに気づけるようにするためである。enum で選ぶ場合は `{% match $sort->value %}` と書く。
+- The value is used only to decide which candidate to choose, and does not go into the SQL. Only the candidates written in the template go into the SQL.
+- As with PHP's `match` expression, the comparison is strict (`===`) and there is no fallthrough. If nothing matches and there is no `{% default %}`, an exception is thrown.
+- `case` is a keyword that PHP's `match` expression does not have. Since the content of each branch is a piece of SQL, it marks the start of a branch.
+- Case labels are single-quoted strings or integers. Strings and integers cannot be mixed in one match.
+- The value is limited to int / string / null. null matches no case (it goes to `{% default %}` if there is one).
+- The type of the value must be the same as the type of the case labels (string if the labels are strings). If it differs, an exception is thrown even if there is a `{% default %}`, so that you notice a mistake in the value passed. To choose by an enum, write `{% match $sort->value %}`.
 
-識別子をバインドしても(`ORDER BY ?`)、定数として扱われてエラーにならずに並べ替えが無視される。生の SQL を埋め込む機能もない。動的に変えたい断片は、この構文で候補から選ぶ。
+If you bind an identifier (`ORDER BY ?`), it is treated as a constant, and the sorting is ignored without an error. There is also no feature for embedding raw SQL. Choose the pieces you want to change dynamically from candidates with this syntax.
 
-## 部品(include)
+## Fragments (include)
 
-複数の SQL で共通する条件は、部品にして埋め込む。Eloquent のスコープに当たる。
+Conditions shared by several SQL statements are made into fragments and embedded. They correspond to Eloquent's scopes.
 
 ```php
 use ExplicitSql\Attributes\Fragment;
@@ -236,38 +241,38 @@ FROM users u
 WHERE {% include VISIBLE(alias: 'u', since: $since) %}
 ```
 
-- 部品は、DAO のクラス定数に `#[Fragment]` を付けて書く。private にはできない(protected か public)。
-- 定数には変数も関数の呼び出しも書けないため、実行時の値が SQL に入る余地はない。
-- 部品の名前は定数名である。大文字と小文字を区別する。
-- 部品を探すのは、DAO のクラス、親クラス、トレイト、インターフェースである。複数の DAO で使う部品は、トレイトに書く。
-- 引数は名前付きで渡す。引数のない部品は、括弧を書かない(`{% include VISIBLE %}`)。
-- 部品の中からは、引数で渡されたものしか参照できない。外側のテンプレートの変数は見えない。
-- 部品の中から、別の部品を埋め込める。循環すると例外になる。
-- 部品を組み合わせたい場合は、定数の連結(`self::A . ' AND ...'`)ではなく、部品の中で `{% include %}` を使う。連結も禁止はしない(値はコンパイル時に決まり、実行時の値は入らないため)。
+- A fragment is written as a class constant of the DAO with `#[Fragment]`. It cannot be private (it must be protected or public).
+- Constants cannot contain variables or function calls, so there is no room for runtime values to enter the SQL.
+- The name of a fragment is the constant name. It is case-sensitive.
+- Fragments are looked up in the DAO class, its parent classes, traits and interfaces. Write fragments used by several DAOs in a trait (DAOs declared as interfaces cannot use traits, so write them in a parent interface; see 4. Auto-implemented DAOs).
+- Arguments are passed by name. For a fragment without arguments, do not write parentheses (`{% include VISIBLE %}`).
+- Inside a fragment, only what is passed as arguments can be referenced. The variables of the outer template are not visible.
+- A fragment can embed another fragment. Cycles throw an exception.
+- To combine fragments, use `{% include %}` inside a fragment rather than concatenating constants (`self::A . ' AND ...'`). Concatenation is not forbidden either (the value is fixed at compile time, so no runtime values enter it).
 
-### 識別子の引数と値の引数
+### Identifier arguments and value arguments
 
-| 種類 | 部品の中での使い方 | 渡せるもの |
+| Kind | How it is used inside the fragment | What can be passed |
 |---|---|---|
-| 識別子の引数 | `{{ identifier($alias) }}` | テンプレートに書いた文字列リテラル(`alias: 'u'`)。使える文字は `[A-Za-z_][A-Za-z0-9_]*` |
-| 値の引数 | `{{ $since }}` など | 変数(`since: $since`、`since: $filter->since`) |
+| Identifier argument | `{{ identifier($alias) }}` | A string literal written in the template (`alias: 'u'`). Allowed characters are `[A-Za-z_][A-Za-z0-9_]*` |
+| Value argument | `{{ $since }}` and so on | A variable (`since: $since`, `since: $filter->since`) |
 
-どちらになるかは、部品の中での使い方で決まる。識別子の引数に変数は渡せない。実行時の値が識別子として SQL に入ると、生の SQL の埋め込みと同じ穴になるためである。
+Which kind an argument is depends on how it is used inside the fragment. A variable cannot be passed as an identifier argument, because a runtime value entering the SQL as an identifier would be the same hole as embedding raw SQL.
 
-## エスケープ(verbatim)
+## Escaping (verbatim)
 
-テンプレートの記号を、SQL にそのまま書きたい場合に使う。
+Use this when you want to write template symbols in the SQL as they are.
 
 ```sql
 SELECT {% verbatim %}'{{1,2},{3,4}}'{% endverbatim %}::int[][]
 ```
 
-- `{% verbatim %}` から `{% endverbatim %}` までは解析せず、そのまま出力する。
-- 閉じる区切り(`}}`、`%}`、`#}`)が、開く区切りなしに SQL に現れると、構文エラーになる。PostgreSQL の2次元配列のリテラルや、入れ子の JSON のリテラルは、verbatim で囲む。
+- Everything from `{% verbatim %}` to `{% endverbatim %}` is not parsed and is output as it is.
+- If a closing delimiter (`}}`, `%}`, `#}`) appears in the SQL without an opening delimiter, it is a syntax error. Wrap PostgreSQL two-dimensional array literals and nested JSON literals in verbatim.
 
-## 自動で直さない
+## No automatic fixes
 
-余った `AND` / `OR`、空の `WHERE`、余ったカンマを、ライブラリが取り除くことはない。どの分岐の組み合わせでも正しい SQL になるように書く。
+The library does not remove leftover `AND` / `OR`, empty `WHERE`s, or leftover commas. Write templates so that every combination of branches produces correct SQL.
 
 ```sql
 WHERE 1 = 1
@@ -275,7 +280,7 @@ WHERE 1 = 1
   {% if $status !== null %} AND status = {{ $status }} {% endif %}
 ```
 
-動的な UPDATE の SET 句は、常に更新する列(`updated_at` など)を先頭に置く。
+In the SET clause of a dynamic UPDATE, put a column that is always updated (such as `updated_at`) first.
 
 ```sql
 UPDATE users
@@ -285,19 +290,19 @@ SET updated_at = CURRENT_TIMESTAMP
 WHERE id = {{ $id }}
 ```
 
-## リテラルと細かい規則
+## Literals and detailed rules
 
-- 区切りの内側で使えるリテラルは、シングルクォートの文字列(エスケープは `\'` と `\\`)、整数、`null` だけである。
-- キーワード(`if`、`match` など)とオプションの名前(`contains` など)は、大文字と小文字を区別する。
-- カンマで区切るリストの末尾に、カンマは書けない。
-- 終了タグは `{% endif %}`、`{% endmatch %}`、`{% endverbatim %}` である。
+- The only literals that can be used inside delimiters are single-quoted strings (escaped with `\'` and `\\`), integers and `null`.
+- Keywords (`if`, `match` and so on) and option names (`contains` and so on) are case-sensitive.
+- A trailing comma cannot be written at the end of a comma-separated list.
+- The end tags are `{% endif %}`, `{% endmatch %}` and `{% endverbatim %}`.
 
-## PostgreSQL の jsonb の `?` 演算子
+## PostgreSQL jsonb `?` operators
 
-PDO は `?` をプレースホルダとみなす。PostgreSQL の jsonb の演算子 `?`、`?|`、`?&` は、テンプレートでは `??`、`??|`、`??&` と書く(PDO の仕様)。
+PDO treats `?` as a placeholder. Write PostgreSQL's jsonb operators `?`, `?|` and `?&` as `??`, `??|` and `??&` in templates (a PDO rule).
 
 ```sql
 WHERE settings ?? 'theme'
 ```
 
-または、`jsonb_exists()` などの関数を使う。書き忘れると、DB のエラーになる。ライブラリは置き換えない。マイグレーションでは、prepare せずに送るため、`?` のまま書く。
+Alternatively, use functions such as `jsonb_exists()`. If you forget, it is a database error. The library does not replace them. In migrations, SQL is sent without prepare, so write `?` as it is.

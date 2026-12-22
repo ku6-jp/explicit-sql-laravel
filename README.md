@@ -1,16 +1,21 @@
 # Explicit SQL
 
-Laravel 用の、SQL を隠さないデータアクセスライブラリである。Eloquent の代わりに使う。
+English | [日本語](README.ja.md)
 
-> **データベースがアプリケーションの本体である。したがって SQL は隠さない。**
+> [!NOTE]
+> This English documentation is an AI translation (Claude Code) of the Japanese original and has not been reviewed by the author. If it differs from the [Japanese version](README.ja.md), the Japanese version is correct.
 
-Explicit SQL が明示的にするのは、**SQL の発行**である。SQL が発行されるのは、SQL を実行するメソッドを呼んだときだけであり、呼び出し箇所を見れば、どこで SQL が発行されるかがわかる。モデルのプロパティを読んだら裏で SQL が走る、ということは起きない。
+A data access library for Laravel that does not hide SQL. Use it instead of Eloquent.
 
-一方で、SQL を安全に書くための補助は自動で行う。値は必ずバインドし、結果は型付きのクラスに変換する。DAO の実装クラスも、メソッドに書いた SQL から生成できる。
+> **The database is the core of the application. Therefore, SQL is not hidden.**
 
-## 例
+What Explicit SQL makes explicit is **when SQL is issued**. SQL is issued only when you call a method that executes SQL, so looking at the call site tells you where SQL is issued. Reading a model property never runs SQL behind the scenes.
 
-結果を受け取るクラス(データクラス)を、取得する行の形ごとに定義する。
+On the other hand, the library automatically helps you write SQL safely. Values are always bound, and results are converted into typed classes. DAO implementation classes can also be generated from the SQL written on the methods.
+
+## Example
+
+Define a class that receives results (a data class) for each shape of row you fetch.
 
 ```php
 final class UserRow
@@ -21,7 +26,7 @@ final class UserRow
 }
 ```
 
-DAO に、メソッドと SQL を並べる。抽象メソッドの実装は、ライブラリが生成する。
+List methods and their SQL in a DAO. The library generates the implementations of the abstract methods.
 
 ```php
 use ExplicitSql\Attributes\{AutoImplement, Execute, FetchAll, FetchOne, Fragment};
@@ -61,7 +66,7 @@ abstract class UserDao extends Dao
 }
 ```
 
-DAO は、コンテナから注入して使う。
+Inject the DAO from the container.
 
 ```php
 final class UserController
@@ -75,47 +80,55 @@ final class UserController
 }
 ```
 
-テンプレートの変数(`$id`、`$name`)は、メソッドの引数から割り当てる。名前と型は、実装を生成するときに照合し、合わなければその時点でエラーになる。
+Template variables (`$id`, `$name`) are assigned from the method arguments. Their names and types are checked when the implementation is generated, and any mismatch is an error at that point.
 
-## 特徴
+## Features
 
-- **SQL はすべて手書きする。** 単純な INSERT や主キーによる UPDATE も例外ではない。クエリビルダーはない。
-- **テンプレートで、SQL を安全に組み立てる。** 値の埋め込み、条件分岐、IN 句の展開、LIKE のエスケープ、共通の条件(部品)の再利用ができる。値は必ずプレースホルダとバインド値になり、文字列として SQL に埋め込むことはない。
-- **結果は型付きのクラスで受け取る。** 型の変換は、プロパティの型宣言で決まる。情報が失われる変換(`'12abc'` を int にするなど)は例外になる。
-- **DAO の実装を生成する。** メソッドのアトリビュートに書いた SQL とメソッドの引数を照合し、誤りは実行する前に見つかる。手書きのメソッドと混ぜて書ける。
-- **マイグレーションも SQL で書く。** 実行の仕組み(`php artisan migrate`)は Laravel のものを使う。
-- **DB 固有の機能を妨げない。** `RETURNING`、ウィンドウ関数、JSON 型などをそのまま書ける。
+- **All SQL is written by hand.** Simple INSERTs and UPDATEs by primary key are no exception. There is no query builder.
+- **Templates build SQL safely.** You can embed values, branch on conditions, expand IN lists, escape LIKE patterns, and reuse common conditions (fragments). Values always become placeholders and bound values; they are never embedded into SQL as strings.
+- **Results are received as typed classes.** Conversion is determined by the property type declarations. Lossy conversions (such as `'12abc'` to int) throw exceptions.
+- **DAO implementations are generated.** The SQL in the method attributes is checked against the method arguments, so mistakes are found before execution. Generated methods can be mixed with hand-written ones.
+- **Migrations are written in SQL, too.** They run on Laravel's own mechanism (`php artisan migrate`).
+- **Database-specific features are not in the way.** You can write `RETURNING`, window functions, JSON types and so on as they are.
 
-## 動作環境
+## Requirements
 
-- PHP 8.6 以上
-- Laravel 13 以上
-- DB: PostgreSQL、MySQL、MariaDB、SQL Server、SQLite(Laravel が対応する DB)
-- 日付だけ、時刻だけ、年月だけの値を扱う場合: [brick/date-time](https://github.com/brick/date-time) 0.10(任意)
+- PHP 8.6 or later
+- Laravel 13 or later
+- Databases: PostgreSQL, MySQL, MariaDB, SQL Server, SQLite (the databases Laravel supports)
+- To handle date-only, time-only or year-month values: [brick/date-time](https://github.com/brick/date-time) 0.10 (optional)
 
-## インストール
+## Installation
 
 ```sh
 composer require explicit-sql/laravel
 php artisan vendor:publish --tag=explicit-sql-config
 ```
 
-サービスプロバイダは、パッケージの自動検出で登録される。続きは [導入](docs/guide/01-getting-started.md) を参照する。
+The service provider is registered by package auto-discovery. Continue with [Getting started](docs/guide/01-getting-started.md).
 
-## ガイド
+## Guide
 
-| ページ | 内容 |
+| Page | Contents |
 |---|---|
-| [1. 導入](docs/guide/01-getting-started.md) | 設定と、最初の DAO |
-| [2. SQL の実行](docs/guide/02-executing-sql.md) | `SqlExecutor` のメソッド、手書きの DAO、トランザクション、接続 |
-| [3. テンプレート](docs/guide/03-templates.md) | テンプレートの構文 |
-| [4. DAO の自動実装](docs/guide/04-auto-implement.md) | アトリビュートで書く DAO と、生成時の検査 |
-| [5. データクラスと型の変換](docs/guide/05-data-classes.md) | 結果の受け取り方と、値の変換の規則 |
-| [6. マイグレーション](docs/guide/06-migrations.md) | SQL で書くマイグレーション |
-| [7. デプロイ](docs/guide/07-deployment.md) | 本番環境での生成物の作り方 |
-| [8. Eloquent から移る](docs/guide/08-from-eloquent.md) | Eloquent との違いと、よくある処理の書き方 |
-| [9. DB ごとの注意](docs/guide/09-databases.md) | PostgreSQL、MySQL、SQL Server などで気をつけること |
+| [1. Getting started](docs/guide/01-getting-started.md) | Configuration and your first DAO |
+| [2. Executing SQL](docs/guide/02-executing-sql.md) | `SqlExecutor` methods, hand-written DAOs, transactions, connections |
+| [3. Templates](docs/guide/03-templates.md) | Template syntax |
+| [4. Auto-implemented DAOs](docs/guide/04-auto-implement.md) | DAOs written with attributes, and checks at generation time |
+| [5. Data classes and type conversion](docs/guide/05-data-classes.md) | How results are received, and the rules for converting values |
+| [6. Migrations](docs/guide/06-migrations.md) | Migrations written in SQL |
+| [7. Deployment](docs/guide/07-deployment.md) | Building the generated files for production |
+| [8. Coming from Eloquent](docs/guide/08-from-eloquent.md) | Differences from Eloquent, and how to write common tasks |
+| [9. Database notes](docs/guide/09-databases.md) | Things to watch for in PostgreSQL, MySQL, SQL Server and others |
 
-## ライセンス
+## About development
+
+The code and documentation of this library are written with Claude Code (Anthropic's AI).
+
+- The specifications are decided by the author and recorded, together with the reasons and the rejected alternatives, in the [requirements](docs/requirements.md) and [design](docs/design.md) documents (in Japanese).
+- Integration tests on PostgreSQL, MySQL, MariaDB, SQL Server and SQLite, and static analysis (Mago), all pass.
+- The English documentation is an AI translation of the Japanese version. The author reviews only the Japanese version.
+
+## License
 
 0BSD

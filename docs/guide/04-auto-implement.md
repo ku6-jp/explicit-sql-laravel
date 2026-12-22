@@ -1,8 +1,13 @@
-# 4. DAO の自動実装
+# 4. Auto-implemented DAOs
 
-メソッドのアトリビュートに SQL を書き、実装クラスをライブラリに生成させる方式である。テンプレートの変数には、同じ名前のメソッドの引数が割り当てられる。名前と型は生成時に照合するため、手書きの実装より多くの誤りを実行前に見つけられる。
+English | [日本語](ja/04-auto-implement.md)
 
-## 書き方
+> [!NOTE]
+> This English documentation is an AI translation (Claude Code) of the Japanese original and has not been reviewed by the author. If it differs from the [Japanese version](ja/04-auto-implement.md), the Japanese version is correct.
+
+In this style, you write SQL in method attributes and let the library generate the implementation class. Template variables are assigned from the method arguments of the same name. Names and types are checked at generation time, so more mistakes are found before execution than with hand-written implementations.
+
+## How to write
 
 ```php
 use ExplicitSql\Attributes\{AutoImplement, Execute, FetchAll, FetchOne, FetchValue};
@@ -32,30 +37,30 @@ abstract class UserDao extends Dao
 }
 ```
 
-- クラスに `#[AutoImplement]` を付け、`ExplicitSql\Dao` を継承する。
-- 自動実装するメソッドは `abstract` で宣言し、実行のアトリビュートを付ける。
-- 部品(`#[Fragment]` の定数)と手書きのメソッドも、同じクラスに書ける。
-- 生成されるクラスの名前は、`ExplicitSql\Generated\` に元の完全修飾名を続けたものである(`ExplicitSql\Generated\App\Dao\UserDao`)。例外のスタックトレースなどに現れる。
-- 生成したクラスは、コンテナで元の型(`UserDao`)に紐付けられる。コンテナから取得するたびに、新しいインスタンスを作る。
+- Add `#[AutoImplement]` to the class, and extend `ExplicitSql\Dao`.
+- Declare the methods to be auto-implemented as `abstract`, and add an execution attribute.
+- Fragments (constants with `#[Fragment]`) and hand-written methods can be written in the same class.
+- The name of the generated class is `ExplicitSql\Generated\` followed by the original fully qualified name (`ExplicitSql\Generated\App\Dao\UserDao`). It appears in exception stack traces and the like.
+- The generated class is bound in the container to the original type (`UserDao`). A new instance is created each time it is resolved from the container.
 
-### アトリビュート
+### Attributes
 
-| アトリビュート | 実行するメソッド | 戻り値の型 |
+| Attribute | Method executed | Return type |
 |---|---|---|
-| `#[FetchOne(クラス, SQL)]` | `fetchOne` | nullable の型(`?UserRow`) |
-| `#[FetchAll(クラス, SQL)]` | `fetchAll` | `array` |
-| `#[FetchValue(型, SQL)]` | `fetchValue` | アトリビュートの型を代入できる型 |
-| `#[FetchColumn(型, SQL)]` | `fetchColumn` | `array` |
-| `#[FetchIterator(クラス, SQL)]` | `fetchIterator` | `iterable` / `Traversable` / `Iterator` / `Generator` |
-| `#[Execute(SQL)]` | `execute` | `int`(変更した行数)か `void` |
+| `#[FetchOne(class, SQL)]` | `fetchOne` | A nullable type (`?UserRow`) |
+| `#[FetchAll(class, SQL)]` | `fetchAll` | `array` |
+| `#[FetchValue(type, SQL)]` | `fetchValue` | A type to which the attribute's type can be assigned |
+| `#[FetchColumn(type, SQL)]` | `fetchColumn` | `array` |
+| `#[FetchIterator(class, SQL)]` | `fetchIterator` | `iterable` / `Traversable` / `Iterator` / `Generator` |
+| `#[Execute(SQL)]` | `execute` | `int` (the number of affected rows) or `void` |
 
-それぞれに `ForWrite` 版がある(`#[FetchOneForWrite]` など。2. SQL の実行)。
+Each has a `ForWrite` version (`#[FetchOneForWrite]` and so on; see 2. Executing SQL).
 
-- 結果のクラスと型は、常にアトリビュートに書く。戻り値の型からは決めない。`@return` の PHPDoc も読まない。
-- 戻り値の型をインターフェースにして、アトリビュートにはそれを実装したクラスを書くこともできる。
-- `#[FetchValue('?int', ...)]` で戻り値が `int` のように、型が食い違っていると、生成時のエラーになる。
+- The result class and type are always written in the attribute. They are not determined from the return type. `@return` PHPDoc is not read either.
+- You can also make the return type an interface and write a class implementing it in the attribute.
+- If the types disagree, such as `#[FetchValue('?int', ...)]` with a return type of `int`, it is an error at generation time.
 
-### インターフェースで宣言する
+### Declaring with an interface
 
 ```php
 #[AutoImplement]
@@ -66,11 +71,35 @@ interface UserQueries
 }
 ```
 
-生成するクラスは `Dao` を継承し、インターフェースを実装する。インターフェースにも部品(public の定数になる)を書ける。
+The generated class extends `Dao` and implements the interface. Fragments can be written in interfaces too (they become public constants).
 
-### 中間の親クラス
+Declaring with an interface has the following limitations. If you need any of these, declare with an abstract class.
 
-`#[AutoImplement]` を付けないクラスは、生成の対象にならない(エラーにもならない)。共通の部品をまとめた中間の親クラスを書ける。
+| Limitation | Reason | With an abstract class |
+|---|---|---|
+| Hand-written methods cannot be written | Interface methods cannot have bodies, and `$this->sql` cannot be used | They can be written in the same class as auto-implemented methods |
+| A custom constructor cannot be written | Same as above | It can be written (pass the required arguments to the `Dao` constructor) |
+| Auto-implemented methods can only be public | Interface methods are limited to public | protected abstract methods can also be auto-implemented and called internally from hand-written methods |
+| Fragments become public constants | Interface constants are limited to public | They can be protected and hidden from the outside |
+| Traits cannot be used | A PHP restriction | Fragments can be shared with traits |
+| No hint to review the configuration is shown when the DAO is outside the scan | An interface is not a child of `Dao` (see "Outside the scan" below) | A hint is shown in the development environment |
+
+To share fragments among several interfaces, write the fragments in a parent interface and inherit them with `extends`.
+
+```php
+interface SoftDeleteFragments
+{
+    #[Fragment]
+    const string NOT_DELETED = '{{ identifier($alias) }}.deleted_at IS NULL';
+}
+
+#[AutoImplement]
+interface UserQueries extends SoftDeleteFragments { /* ... */ }
+```
+
+### Intermediate parent classes
+
+A class without `#[AutoImplement]` is not a generation target (and is not an error). You can write an intermediate parent class that collects shared fragments.
 
 ```php
 abstract class AppDao extends Dao
@@ -83,35 +112,35 @@ abstract class AppDao extends Dao
 abstract class UserDao extends AppDao { /* ... */ }
 ```
 
-## 生成時の検査
+## Checks at generation time
 
-次の誤りは、実装クラスを生成するときに見つかる。
+The following mistakes are found when the implementation class is generated.
 
-### 引数と変数の対応
+### Arguments and variables
 
-- テンプレートが参照する変数に対応する引数がない。
-- 引数がテンプレートで使われていない。
+- A variable referenced by the template has no corresponding argument.
+- An argument is not used in the template.
 
-### 引数の型と使い方
+### Argument types and usage
 
-引数の型が、テンプレートでの使い方に合うかを照合する。**宣言した型のすべての値が使い方に合わなければ、エラーになる**(「実行すると通るかもしれない」ものは許可しない)。
+The argument types are checked against how the arguments are used in the template. **If not every value of the declared type fits the usage, it is an error** (anything that "might pass when executed" is not allowed).
 
-| テンプレートでの使い方 | 引数に求める型 |
+| Usage in the template | Type required of the argument |
 |---|---|
 | `{% if $x %}` | `bool` |
-| `$x === null` / `$x !== null` | nullable の型 |
+| `$x === null` / `$x !== null` | A nullable type |
 | `...$x` / `rows($x, ...)` | `array` |
-| `contains($x)` など LIKE | `string` |
-| `format($x, '書式')` | 日時の型(`DateTimeInterface` と brick/date-time の型) |
-| `json($x)` | 配列、スカラー、バインドできるクラス、データクラス |
-| `cast($x, 変換クラス)` | 型の宣言があればよい |
-| `{% match $x %}` | case のラベルが整数なら `int`、文字列なら `string` |
-| `$x->prop` | 宣言した型に、そのプロパティが宣言されている |
-| `$x['key']` | `array`(要素から先は照合しない) |
-| `{{ $x }}` | バインドできる型(3. テンプレートの「値の変換」) |
+| LIKE, such as `contains($x)` | `string` |
+| `format($x, 'format')` | A date-time type (`DateTimeInterface` and the brick/date-time types) |
+| `json($x)` | Arrays, scalars, bindable classes, data classes |
+| `cast($x, caster class)` | Any declared type |
+| `{% match $x %}` | `int` if the case labels are integers, `string` if they are strings |
+| `$x->prop` | The declared type declares that property |
+| `$x['key']` | `array` (the elements are not checked) |
+| `{{ $x }}` | A bindable type (see "Value conversion" in 3. Templates) |
 
-- 型の宣言のない引数は、エラーになる。`mixed` や `object` も、使い方に合わないためエラーになる。
-- `{% if $x !== null %}` の内側では、`$x` を null を除いた型として照合する。「null は条件なし」の書き方が、`?string` の引数でそのまま書ける。
+- An argument without a type declaration is an error. `mixed` and `object` are errors too, because they do not fit any usage.
+- Inside `{% if $x !== null %}`, `$x` is checked as the type without null. The "null means no condition" style can be written as is with a `?string` argument.
 
 ```php
 #[FetchAll(UserRow::class, <<<'SQL'
@@ -119,47 +148,47 @@ abstract class UserDao extends AppDao { /* ... */ }
     WHERE 1 = 1
       {% if $name !== null %} AND name LIKE {{ contains($name) }} {% endif %}
     SQL)]
-abstract public function search(?string $name = null): array;   // 通る
+abstract public function search(?string $name = null): array;   // passes
 ```
 
-### 宣言の誤り
+### Declaration mistakes
 
-- 実行のアトリビュートのない abstract メソッドがある。
-- 実行のアトリビュートが付いているのに、本体がある。
-- 実行のアトリビュートが2つ以上ある。
-- static メソッド、参照渡しの引数(`&$x`)、可変長引数(`...$ids`)。配列は `array $ids` で受け取る。
-- `#[AutoImplement]` を具象クラスに付けた。抽象クラスが `Dao` を継承していない。
-- 引数の既定値が定数式でない(`new Foo()` など)。スカラー、null、配列、enum の case、定数は使える。
-- テンプレートの構文の誤り、部品が見つからない、データクラスの定義の誤り。
+- There is an abstract method without an execution attribute.
+- A method has an execution attribute but also a body.
+- A method has two or more execution attributes.
+- Static methods, by-reference arguments (`&$x`), variadic arguments (`...$ids`). Receive arrays as `array $ids`.
+- `#[AutoImplement]` is on a concrete class. The abstract class does not extend `Dao`.
+- An argument default value is not a constant expression (such as `new Foo()`). Scalars, null, arrays, enum cases and constants can be used.
+- Template syntax errors, fragments that cannot be found, mistakes in data class definitions.
 
-1つの DAO の誤りは、すべてまとめて1つの `DaoDefinitionException` になる。メッセージには `App\Dao\UserDao::find: ...` の形で1行ずつ並ぶ。
+All the mistakes in one DAO are collected into a single `DaoDefinitionException`. The message lists them one per line, in the form `App\Dao\UserDao::find: ...`.
 
-## いつ生成されるか
+## When classes are generated
 
-| 環境 | 生成する時点 |
+| Environment | When they are generated |
 |---|---|
-| 開発環境 | アプリケーションの起動時。変更された DAO だけを生成し直す |
-| 本番環境 | デプロイ時の `php artisan explicit-sql:cache`(または `php artisan optimize`) |
+| Development | When the application boots. Only changed DAOs are regenerated |
+| Production | At deployment, with `php artisan explicit-sql:cache` (or `php artisan optimize`) |
 
-どちらの動作になるかは、環境名ではなく、**走査結果のファイル(`bootstrap/cache/explicit-sql.php`)があるかどうか**で決まる。Laravel の `route:cache` と同じ方式である。詳しくは 7. デプロイ。
+Which behavior applies is determined not by the environment name but by **whether the scan result file (`bootstrap/cache/explicit-sql.php`) exists**. This is the same approach as Laravel's `route:cache`. See 7. Deployment for details.
 
-### 開発環境
+### Development environment
 
-- 起動時に `scan_directories` のディレクトリを探し、`#[AutoImplement]` を付けたクラスとインターフェースの実装を、`storage/framework/explicit-sql/` に生成する。
-- 2回目以降の起動では、DAO と、DAO が参照するファイル(親クラス、トレイト、インターフェース、引数の型のクラス、データクラス、変換クラスなど)の更新日時を比べ、変わったものだけを生成し直す。
-- `vendor/` のクラスは比べない。Composer で入れたパッケージのクラスを変えた場合は、`php artisan explicit-sql:clear` で生成物を消す。
-- 探すディレクトリにあっても、オートローダーで読み込めないクラス(PSR-4 の規則に合わない置き場所など)は読み飛ばす。
+- At boot, the directories in `scan_directories` are scanned, and implementations of the classes and interfaces with `#[AutoImplement]` are generated in `storage/framework/explicit-sql/`.
+- From the second boot on, the modification times of the DAOs and the files they reference (parent classes, traits, interfaces, classes of argument types, data classes, caster classes and so on) are compared, and only the changed ones are regenerated.
+- Classes in `vendor/` are not compared. If you change classes of packages installed with Composer, delete the generated files with `php artisan explicit-sql:clear`.
+- Classes in the scanned directories that cannot be loaded by the autoloader (for example, placed in a location that does not follow PSR-4) are skipped.
 
-### 誤りが報告される時点
+### When mistakes are reported
 
-**アプリケーションの起動時には例外を投げない。** 誤りのある DAO は、コンテナから取得したときに例外を投げる。1つの DAO の誤りで、アプリケーション全体や `php artisan migrate` などのコマンドまで動かなくなることを避けるためである。誤りのない DAO は、そのまま使える。
+**No exceptions are thrown when the application boots.** A DAO with mistakes throws an exception when it is resolved from the container. This prevents a mistake in one DAO from breaking the whole application, or even commands such as `php artisan migrate`. DAOs without mistakes can be used as they are.
 
-### 走査の範囲外
+### Outside the scan
 
-`scan_directories` の外にある DAO や、設定を書き忘れた場合、その DAO を要求すると、走査の設定を見直すよう案内する例外(`DaoGenerationException`)になる。この案内は、開発環境で、抽象クラスで宣言した DAO の場合だけである。本番環境とインターフェースの場合は、Laravel のエラー(`Target [...] is not instantiable`)になる。
+If a DAO is outside `scan_directories`, or you forgot to configure it, requesting that DAO throws an exception (`DaoGenerationException`) that tells you to review the scan configuration. This hint is given only in the development environment, and only for DAOs declared as abstract classes. In production and for interfaces, you get Laravel's error (`Target [...] is not instantiable`).
 
-## 生成されたコード
+## Generated code
 
-生成されたクラスは、`storage/framework/explicit-sql/`(開発環境)か `bootstrap/cache/explicit-sql/`(本番環境)にある。中には、テンプレートの解析結果(配列の定数)と、元のテンプレートの文字列が書かれている。実行時にはテンプレートを解析せず、埋め込んだ解析結果を使う。値の展開は、手書きの実装と同じ処理で行う。
+The generated classes are in `storage/framework/explicit-sql/` (development) or `bootstrap/cache/explicit-sql/` (production). They contain the parse results of the templates (array constants) and the original template strings. At runtime, templates are not parsed; the embedded parse results are used. Values are expanded by the same process as in hand-written implementations.
 
-生成されたファイルは編集しない。
+Do not edit the generated files.

@@ -1,22 +1,27 @@
-# 7. デプロイ
+# 7. Deployment
 
-DAO の自動実装を使う場合、本番環境では、デプロイの手順の中で実装クラスを生成しておく。
+English | [日本語](ja/07-deployment.md)
 
-## 手順
+> [!NOTE]
+> This English documentation is an AI translation (Claude Code) of the Japanese original and has not been reviewed by the author. If it differs from the [Japanese version](ja/07-deployment.md), the Japanese version is correct.
 
-Laravel の一般的なデプロイ手順で `php artisan optimize` を実行していれば、それで足りる。`optimize` は、`explicit-sql:cache` も実行する。
+If you use auto-implemented DAOs, generate the implementation classes as part of the deployment in production.
+
+## Steps
+
+If your usual Laravel deployment runs `php artisan optimize`, that is enough. `optimize` also runs `explicit-sql:cache`.
 
 ```sh
 php artisan optimize
 ```
 
-単体で実行する場合は、次のようにする。
+To run it on its own:
 
 ```sh
 php artisan explicit-sql:cache
 ```
 
-`php artisan about` の「Cache」の欄に、生成物の有無が表示される。
+The "Cache" section of `php artisan about` shows whether the generated files exist.
 
 ```
  Cache ..................................................
@@ -27,18 +32,18 @@ php artisan explicit-sql:cache
  Views .......................................... CACHED
 ```
 
-## コマンド
+## Commands
 
-| コマンド | 動作 |
+| Command | Behavior |
 |---|---|
-| `explicit-sql:cache` | すべての DAO を探して実装クラスを生成し、走査結果を書き出す。`optimize` からも実行される |
-| `explicit-sql:clear` | 走査結果、生成したクラス、開発環境の生成物を削除する。`optimize:clear` からも実行される |
+| `explicit-sql:cache` | Finds all DAOs, generates their implementation classes, and writes out the scan result. Also run by `optimize` |
+| `explicit-sql:clear` | Deletes the scan result, the generated classes, and the development environment's generated files. Also run by `optimize:clear` |
 
-`explicit-sql:cache` は、DB に接続しない。Docker のイメージのビルド時など、DB がない環境でも実行できる。
+`explicit-sql:cache` does not connect to the database. It can be run where there is no database, such as when building a Docker image.
 
-### 誤りがある場合
+### When there are mistakes
 
-`explicit-sql:cache` は、誤りのある DAO が1つでもあれば、すべての誤りを一覧にしたメッセージで `DaoGenerationException` を投げ、終了コード 1 で終わる。その場合、既存の生成物には触れない。誤りのある DAO が本番環境に出ることはない。`scan_directories` に存在しないディレクトリが書かれている場合も、誤りとする。
+If even one DAO has mistakes, `explicit-sql:cache` throws a `DaoGenerationException` with a message listing all the mistakes, and ends with exit code 1. In that case, existing generated files are not touched. A DAO with mistakes never reaches production. A directory listed in `scan_directories` that does not exist is also treated as a mistake.
 
 ```
  explicit-sql .............................................. FAIL
@@ -49,46 +54,46 @@ php artisan explicit-sql:cache
 App\Dao\UserDao::find: Template syntax error on line 1: Unclosed tag. Expected "}}".
 ```
 
-## 生成物の置き場所
+## Where generated files are placed
 
-| 作る場面 | 置き場所 | 中身 |
+| Created by | Location | Contents |
 |---|---|---|
-| `explicit-sql:cache` | `bootstrap/cache/explicit-sql.php`(走査結果)<br>`bootstrap/cache/explicit-sql/`(生成したクラス) | 本番環境で読むもの |
-| 開発環境の起動時 | `storage/framework/explicit-sql/` | 走査結果と生成したクラス |
+| `explicit-sql:cache` | `bootstrap/cache/explicit-sql.php` (scan result)<br>`bootstrap/cache/explicit-sql/` (generated classes) | What production reads |
+| Development environment boot | `storage/framework/explicit-sql/` | The scan result and the generated classes |
 
-- Laravel の慣習(`config:cache` は `bootstrap/cache`、Blade のコンパイル結果は `storage/framework`)に合わせている。どちらも Laravel の雛形の `.gitignore` に入っている。
-- `storage/` を実行時にボリュームとしてマウントする構成でも、イメージのビルド時に `bootstrap/cache` に作った生成物は隠れない。
-- 置き場所は、`config/explicit-sql.php` の `generated` で変えられる。
+- This follows Laravel's conventions (`config:cache` uses `bootstrap/cache`, and compiled Blade views use `storage/framework`). Both are in the `.gitignore` of Laravel's skeleton.
+- Even in setups that mount `storage/` as a volume at runtime, generated files created in `bootstrap/cache` when building the image are not hidden.
+- The locations can be changed with `generated` in `config/explicit-sql.php`.
 
-## 本番環境と開発環境の見分け方
+## How production and development are told apart
 
-環境名(`APP_ENV`)ではなく、**走査結果のファイル(`bootstrap/cache/explicit-sql.php`)があるかどうか**で決まる。
+It is determined not by the environment name (`APP_ENV`) but by **whether the scan result file (`bootstrap/cache/explicit-sql.php`) exists**.
 
-- ある: そのファイルと生成したクラスを読むだけである。DAO を書き換えても反映されない。反映するには、`explicit-sql:cache` を実行し直す。
-- ない: 起動時に DAO を探し、変更されたものを `storage/framework/explicit-sql/` に生成する(開発環境の動作)。
+- If it exists: only that file and the generated classes are read. Changes to DAOs are not reflected. To reflect them, run `explicit-sql:cache` again.
+- If it does not exist: DAOs are searched for at boot, and changed ones are generated in `storage/framework/explicit-sql/` (the development behavior).
 
-開発環境で `php artisan optimize` を実行すると、本番環境の動作になり、DAO を書き換えても反映されなくなる。`php artisan optimize:clear` か `php artisan explicit-sql:clear` で戻す。
+If you run `php artisan optimize` in the development environment, you get the production behavior, and changes to DAOs are no longer reflected. Go back with `php artisan optimize:clear` or `php artisan explicit-sql:clear`.
 
-## 生成し忘れた場合
+## If you forget to generate
 
-本番環境で `explicit-sql:cache` を実行し忘れても、動作は変わらない(開発環境と同じく、起動時に生成する)。ただし、次の問題がある。
+If you forget to run `explicit-sql:cache` in production, the behavior does not change (classes are generated at boot, as in development). However, there are the following problems:
 
-- 最初のリクエストで生成物を書き込み、以降のリクエストでは毎回、ディレクトリの走査と更新日時の比較を行う。その分遅くなる。
-- **読み取り専用のファイルシステムでは、生成物を書き込めない。** その場合、自動実装の DAO をコンテナから取得したときに、`explicit-sql:cache` の実行を案内する例外(`DaoGenerationException`)を投げる。手書きだけの DAO は、生成物を使わないため、そのまま動く。
+- The first request writes the generated files, and every later request scans the directories and compares modification times. That makes requests slower.
+- **On a read-only file system, generated files cannot be written.** In that case, resolving an auto-implemented DAO from the container throws an exception (`DaoGenerationException`) that tells you to run `explicit-sql:cache`. DAOs with only hand-written methods do not use generated files, so they keep working.
 
-`php artisan about` で、CACHED になっていることを確かめる。
+Check with `php artisan about` that it shows CACHED.
 
-## ライブラリを更新した場合
+## When you update the library
 
-生成物には、生成したライブラリのバージョンを記録している。
+The generated files record the version of the library that generated them.
 
-- 開発環境: ライブラリを更新すると、すべて生成し直す。
-- 本番環境: 走査結果のバージョンが、入っているライブラリと異なる場合は、自動実装の DAO をコンテナから取得したときに、`explicit-sql:cache` の実行を案内する例外(`DaoGenerationException`)を投げる。古い生成物では、動作が壊れうるためである。
+- Development: when the library is updated, everything is regenerated.
+- Production: if the version in the scan result differs from the installed library, resolving an auto-implemented DAO from the container throws an exception (`DaoGenerationException`) that tells you to run `explicit-sql:cache`, because old generated files could break the behavior.
 
-`composer install` の後に `php artisan optimize` を実行する手順であれば、この問題は起きない。
+If your steps run `php artisan optimize` after `composer install`, this problem does not occur.
 
-## 起動時には例外を投げない
+## No exceptions at boot
 
-生成の誤りやバージョンの食い違いがあっても、アプリケーションの起動時には例外を投げない。その DAO をコンテナから取得したときに投げる。1つの DAO の誤りで、`php artisan migrate` や `explicit-sql:clear`、`explicit-sql:cache` 自身まで動かなくなることを避けるためである。
+Even with generation mistakes or a version mismatch, no exception is thrown when the application boots. It is thrown when that DAO is resolved from the container. This prevents a mistake in one DAO from breaking `php artisan migrate`, `explicit-sql:clear`, or even `explicit-sql:cache` itself.
 
-例外として、`config/explicit-sql.php` の値の形の誤り(`scan_directories` に文字列以外がある、`generated` の置き場所が空など)は、起動時に例外になる。
+As an exception, mistakes in the shape of the values in `config/explicit-sql.php` (a non-string in `scan_directories`, an empty location in `generated`, and so on) throw at boot.

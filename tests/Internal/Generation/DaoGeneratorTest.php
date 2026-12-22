@@ -130,7 +130,7 @@ final class DaoGeneratorTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * インターフェースで宣言した DAO は、Dao を継承し、インターフェースを実装したクラスになる。
+     * インターフェースで宣言した DAO は、Dao を継承し、インターフェースを実装したクラスになる。親のインターフェースの部品も使える。
      */
     public function testInterface(): void
     {
@@ -138,6 +138,7 @@ final class DaoGeneratorTest extends \PHPUnit\Framework\TestCase
 
         self::assertInstanceOf(\ExplicitSql\Dao::class, $dao);
         self::assertSame('read-a', $dao->find(1)?->name);
+        self::assertSame('read-a', $dao->findByFragment(1)?->name);
     }
 
     /**
