@@ -8,13 +8,15 @@ namespace ExplicitSql\Internal\Types;
  * 変換クラス(`Caster`)による変換(requirements.md 4.2「ユーザー定義型」)。`#[Cast]` のプロパティと、テンプレートの cast() に使う。
  *
  * @internal
+ *
+ * @template T 変換クラスが扱う PHP の値の型(`Caster` の型引数)
  */
 final readonly class CastType implements TypeHandler
 {
     /**
      * 変換クラスのインスタンスを指定して作る。
      *
-     * @param \ExplicitSql\Caster<mixed> $caster 変換クラスのインスタンス(クラスごとに1つを使い回す。design.md 4.4)
+     * @param \ExplicitSql\Caster<T> $caster 変換クラスのインスタンス(クラスごとに1つを使い回す。design.md 4.4)
      */
     public function __construct(
         private \ExplicitSql\Caster $caster,
