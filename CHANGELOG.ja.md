@@ -1,0 +1,25 @@
+# 変更履歴
+
+[English](CHANGELOG.md) | 日本語
+
+このプロジェクトの主な変更を記録する。形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に、バージョンの付け方は [Semantic Versioning](https://semver.org/lang/ja/) に従う。1.0.0 より前は、マイナーバージョンでも互換性のない変更がありうる。
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-23
+
+最初のリリース。
+
+### 追加
+
+- `SqlExecutor` による SQL の実行(`fetchOne`、`fetchAll`、`fetchValue`、`fetchColumn`、`fetchIterator`、`execute` と、それぞれの `ForWrite` 版)と、実行せずに確かめる `render`。
+- SQL のテンプレート: 値の埋め込み(常にバインド値にする)、LIKE のエスケープ、配列の展開(IN 句)、行の展開(一括 INSERT)、条件分岐、候補からの選択(`match`)、部品(`include`)、`verbatim`。
+- データクラスへの結果のマッピングと、プロパティの型による値の変換(日時、brick/date-time の型、BackedEnum、`BcMath\Number`、JSON、`DatabaseValue`、`#[Cast]`、`#[Embedded]` など)。
+- DAO の自動実装(`#[AutoImplement]`): メソッドのアトリビュートに書いた SQL から実装クラスを生成し、テンプレートの変数と引数の名前と型を生成時に照合する。抽象クラスとインターフェースで宣言できる。
+- `#[Connection]` による DAO ごとの DB 接続の指定。
+- SQL で書くマイグレーション(`SqlMigration`、`explicit-sql:make-migration`)。
+- 本番環境のための生成物の作成と削除(`explicit-sql:cache`、`explicit-sql:clear`。`optimize` / `optimize:clear` からも実行される)。
+- 対応する DB: PostgreSQL、MySQL、MariaDB、SQL Server、SQLite。
+
+[Unreleased]: https://github.com/ku6-jp/explicit-sql-laravel/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ku6-jp/explicit-sql-laravel/releases/tag/v0.1.0

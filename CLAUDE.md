@@ -9,15 +9,16 @@ Laravel 用の、SQL を隠さないデータアクセスライブラリ(`explic
 |---|---|
 | docs/requirements.md | 要件。利用者から見える振る舞いと、その理由(ステータス: 確定) |
 | docs/design.md | 設計。利用者から見えない内部の作り方(ステータス: 確定) |
-| README.ja.md、docs/guide/ja/ | 利用者向けのドキュメント(使い方)の日本語版。原本 |
-| README.md、docs/guide/ | 利用者向けのドキュメントの英語版。日本語版を AI で翻訳したもの(作者は確認していない) |
+| README.ja.md、docs/guide/ja/、CHANGELOG.ja.md | 利用者向けのドキュメント(使い方)と変更履歴の日本語版。原本 |
+| README.md、docs/guide/、CHANGELOG.md | 利用者向けのドキュメントと変更履歴の英語版。日本語版を AI で翻訳したもの(作者は確認していない) |
 | CONTRIBUTING.md | 開発の手順、コマンド、Mago の運用 |
 | .claude/rules/php.md | PHP のコーディングの規約(人も読む) |
 
 - 実装は requirements.md と design.md に従う。食い違いや抜けに気づいたら、実装で吸収せずに報告する。
 - 仕様を変える場合は、先に文書を更新する。利用者から見える振る舞いは requirements.md、内部の作り方は design.md に書く。設計を決める中で利用者から見える振る舞いが決まった場合は、requirements.md にも書く。
 - 利用者から見える振る舞いを変えた場合は、README.ja.md と docs/guide/ja/ も同じ変更の中で直す(requirements.md と一緒に保守する)。
-- 利用者向けのドキュメントは、日本語版を先に直し、同じ変更の中で英語版(README.md、docs/guide/)も訳し直す。英語版の各ページの先頭には、AI で翻訳したもので作者は確認していないこと、食い違う場合は日本語版が正しいことを記載する(requirements.md 11章)。
+- 利用者から見える変更をしたら、CHANGELOG.ja.md の「Unreleased」に書く(リリースのときに、バージョンと日付の見出しに移す)。
+- 利用者向けのドキュメントは、日本語版を先に直し、同じ変更の中で英語版(README.md、docs/guide/、CHANGELOG.md)も訳し直す。英語版の各ページの先頭には、AI で翻訳したもので作者は確認していないこと、食い違う場合は日本語版が正しいことを記載する(requirements.md 11章)。
 - 文書では、決めた理由と、採らなかった案とその理由も残す。方針を変えた場合は「経緯」として残す。
 - 文書の凡例: ✅ 確定 / 🔶 暫定(要確認) / ❓ 未決。
 - 文書と会話は日本語で書く。文書は「である」調で書く。

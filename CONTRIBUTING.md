@@ -12,7 +12,7 @@ Explicit SQL(`explicit-sql/laravel`)を開発する人のための手順と規�
 
 仕様を変える場合は、先に requirements.md / design.md を更新する。利用者から見える振る舞いを変えた場合は、利用者向けのドキュメントも同じ変更の中で直す。
 
-利用者向けのドキュメントは、英語版(README.md、docs/guide/)と日本語版(README.ja.md、docs/guide/ja/)がある。原本は日本語版である。日本語版を直したら、同じ変更の中で英語版も訳し直す(英語版は AI で翻訳したもので、作者は確認していない。requirements.md 11章)。
+利用者向けのドキュメントと変更履歴は、英語版(README.md、docs/guide/、CHANGELOG.md)と日本語版(README.ja.md、docs/guide/ja/、CHANGELOG.ja.md)がある。利用者から見える変更をしたら、CHANGELOG.ja.md の「Unreleased」に書く。リリースの日付は、JST(日本時間)でタグを打った日を書く。原本は日本語版である。日本語版を直したら、同じ変更の中で英語版も訳し直す(英語版は AI で翻訳したもので、作者は確認していない。requirements.md 11章)。
 
 ## 開発環境
 
@@ -102,7 +102,7 @@ PHPUnit を使う。設定は [phpunit.xml.dist](phpunit.xml.dist)。
 Composer で配布するアーカイブ(Packagist の dist)には、`src/`、`config/`、`stubs/`、`composer.json`、`LICENSE`、`README.md`、`README.ja.md` だけを含める。それ以外は [.gitattributes](.gitattributes) の `export-ignore` で除く。
 
 - 開発用のファイルやディレクトリを最上位に追加したら、`.gitattributes` にも追加する。
-- `docs/` も除く。利用者は GitHub で読むため、`vendor/` に入れても読まれない。README から `docs/` へのリンクは、GitHub で開いたときに働く。
+- `docs/` と変更履歴(`CHANGELOG.md`、`CHANGELOG.ja.md`)も除く。利用者は GitHub で読むため、`vendor/` に入れても読まれない。README から `docs/` へのリンクは、GitHub で開いたときに働く。
 - 配布物に入るものは、`git archive --worktree-attributes HEAD | tar -t` で確かめられる(コミット済みのファイルが対象)。
 
 ## コーディングの規約
