@@ -1,5 +1,7 @@
 # Explicit SQL
 
+[English](README.md) | 日本語
+
 Laravel 用の、SQL を隠さないデータアクセスライブラリである。Eloquent の代わりに使う。
 
 > **データベースがアプリケーションの本体である。したがって SQL は隠さない。**
@@ -100,21 +102,29 @@ composer require explicit-sql/laravel
 php artisan vendor:publish --tag=explicit-sql-config
 ```
 
-サービスプロバイダは、パッケージの自動検出で登録される。続きは [導入](docs/guide/01-getting-started.md) を参照する。
+サービスプロバイダは、パッケージの自動検出で登録される。続きは [導入](docs/guide/ja/01-getting-started.md) を参照する。
 
 ## ガイド
 
 | ページ | 内容 |
 |---|---|
-| [1. 導入](docs/guide/01-getting-started.md) | 設定と、最初の DAO |
-| [2. SQL の実行](docs/guide/02-executing-sql.md) | `SqlExecutor` のメソッド、手書きの DAO、トランザクション、接続 |
-| [3. テンプレート](docs/guide/03-templates.md) | テンプレートの構文 |
-| [4. DAO の自動実装](docs/guide/04-auto-implement.md) | アトリビュートで書く DAO と、生成時の検査 |
-| [5. データクラスと型の変換](docs/guide/05-data-classes.md) | 結果の受け取り方と、値の変換の規則 |
-| [6. マイグレーション](docs/guide/06-migrations.md) | SQL で書くマイグレーション |
-| [7. デプロイ](docs/guide/07-deployment.md) | 本番環境での生成物の作り方 |
-| [8. Eloquent から移る](docs/guide/08-from-eloquent.md) | Eloquent との違いと、よくある処理の書き方 |
-| [9. DB ごとの注意](docs/guide/09-databases.md) | PostgreSQL、MySQL、SQL Server などで気をつけること |
+| [1. 導入](docs/guide/ja/01-getting-started.md) | 設定と、最初の DAO |
+| [2. SQL の実行](docs/guide/ja/02-executing-sql.md) | `SqlExecutor` のメソッド、手書きの DAO、トランザクション、接続 |
+| [3. テンプレート](docs/guide/ja/03-templates.md) | テンプレートの構文 |
+| [4. DAO の自動実装](docs/guide/ja/04-auto-implement.md) | アトリビュートで書く DAO と、生成時の検査 |
+| [5. データクラスと型の変換](docs/guide/ja/05-data-classes.md) | 結果の受け取り方と、値の変換の規則 |
+| [6. マイグレーション](docs/guide/ja/06-migrations.md) | SQL で書くマイグレーション |
+| [7. デプロイ](docs/guide/ja/07-deployment.md) | 本番環境での生成物の作り方 |
+| [8. Eloquent から移る](docs/guide/ja/08-from-eloquent.md) | Eloquent との違いと、よくある処理の書き方 |
+| [9. DB ごとの注意](docs/guide/ja/09-databases.md) | PostgreSQL、MySQL、SQL Server などで気をつけること |
+
+## 開発について
+
+このライブラリのコードと文書の作成には、Claude Code(Anthropic の AI)を使用している。
+
+- 仕様は作者が決め、決めた理由と採らなかった案とともに、[要件](docs/requirements.md)と[設計](docs/design.md)の文書に記録している。
+- PostgreSQL、MySQL、MariaDB、SQL Server、SQLite での結合テストと、静的解析(Mago)を通している。
+- 英語版のドキュメントは、日本語版を AI で翻訳したものである。作者が確認しているのは日本語版である。
 
 ## ライセンス
 

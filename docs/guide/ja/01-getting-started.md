@@ -1,5 +1,7 @@
 # 1. 導入
 
+[English](../01-getting-started.md) | 日本語
+
 ## インストール
 
 ```sh

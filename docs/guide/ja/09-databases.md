@@ -1,5 +1,7 @@
 # 9. DB ごとの注意
 
+[English](../09-databases.md) | 日本語
+
 ライブラリは、Laravel が対応する DB(PostgreSQL、MySQL、MariaDB、SQL Server、SQLite)で動く。SQL を DB の間で移せるようにすることはしない。DB 固有の機能は、そのまま使ってよい。テストと本番で DB の種類が異なる構成は、想定していない。
 
 このページでは、DB ごとに気をつけることをまとめる。

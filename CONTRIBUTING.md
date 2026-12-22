@@ -1,6 +1,6 @@
 # 開発ガイド
 
-Explicit SQL(`explicit-sql/laravel`)を開発する人のための手順と規約。ライブラリの使い方は README を参照する。
+Explicit SQL(`explicit-sql/laravel`)を開発する人のための手順と規約。ライブラリの使い方は README(日本語版は README.ja.md)を参照する。
 
 ## 文書の役割
 
@@ -10,7 +10,9 @@ Explicit SQL(`explicit-sql/laravel`)を開発する人のための手順と規�
 | [docs/design.md](docs/design.md) | 設計。利用者から見えない内部の作り方 |
 | CONTRIBUTING.md(この文書) | 開発の手順と規約 |
 
-仕様を変える場合は、先に requirements.md / design.md を更新する。利用者から見える振る舞いを変えた場合は、README.md と docs/guide/ も同じ変更の中で直す。
+仕様を変える場合は、先に requirements.md / design.md を更新する。利用者から見える振る舞いを変えた場合は、利用者向けのドキュメントも同じ変更の中で直す。
+
+利用者向けのドキュメントは、英語版(README.md、docs/guide/)と日本語版(README.ja.md、docs/guide/ja/)がある。原本は日本語版である。日本語版を直したら、同じ変更の中で英語版も訳し直す(英語版は AI で翻訳したもので、作者は確認していない。requirements.md 11章)。
 
 ## 開発環境
 
@@ -94,6 +96,14 @@ PHPUnit を使う。設定は [phpunit.xml.dist](phpunit.xml.dist)。
 - Laravel のアプリケーションが必要なテスト(Artisan コマンドなど)には、orchestra/testbench を使う。
   - PHPUnit は `~13.4.0` に固定している。testbench(testbench-core v11.8.0)が PHPUnit 13.5 以上と conflict するためである(2026-12-19 に確認)。testbench が対応したら、13.5 以上に戻す。
   - testbench は laravel/framework を dev の依存として入れる。`src/` のコードは、composer.json の `require` にある illuminate/* のパッケージだけを使うこと(`Illuminate\Foundation\` などは利用者の環境にあるとは限らない)。
+
+## 配布物
+
+Composer で配布するアーカイブ(Packagist の dist)には、`src/`、`config/`、`stubs/`、`composer.json`、`LICENSE`、`README.md`、`README.ja.md` だけを含める。それ以外は [.gitattributes](.gitattributes) の `export-ignore` で除く。
+
+- 開発用のファイルやディレクトリを最上位に追加したら、`.gitattributes` にも追加する。
+- `docs/` も除く。利用者は GitHub で読むため、`vendor/` に入れても読まれない。README から `docs/` へのリンクは、GitHub で開いたときに働く。
+- 配布物に入るものは、`git archive --worktree-attributes HEAD | tar -t` で確かめられる(コミット済みのファイルが対象)。
 
 ## コーディングの規約
 

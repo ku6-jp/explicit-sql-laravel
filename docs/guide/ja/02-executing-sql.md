@@ -1,5 +1,7 @@
 # 2. SQL の実行
 
+[English](../02-executing-sql.md) | 日本語
+
 SQL を実行するのは `ExplicitSql\SqlExecutor` である。DAO の中では `$this->sql` として使う。DAO の自動実装も、生成したコードからこのクラスを使う。
 
 ## メソッド

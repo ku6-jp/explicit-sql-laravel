@@ -1,0 +1,15 @@
+# Composer で配布するアーカイブ(Packagist の dist)から除くファイル。
+# 配布するのは src/、config/、stubs/、composer.json、LICENSE、README.md、README.ja.md だけとする。
+# 開発用のファイルを最上位に追加したら、ここにも追加する(CONTRIBUTING.md)。
+/.claude/           export-ignore
+/.devcontainer/     export-ignore
+/docs/              export-ignore
+/tests/             export-ignore
+/.editorconfig      export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/CLAUDE.md          export-ignore
+/CONTRIBUTING.md    export-ignore
+/mago.toml          export-ignore
+/mago-tests.toml    export-ignore
+/phpunit.xml.dist   export-ignore

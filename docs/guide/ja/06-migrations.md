@@ -1,5 +1,7 @@
 # 6. マイグレーション
 
+[English](../06-migrations.md) | 日本語
+
 DDL も SQL で書く。実行の仕組み(`php artisan migrate`、実行履歴の `migrations` テーブル、テストの `RefreshDatabase`)は、Laravel のものをそのまま使う。ライブラリが提供するのは、マイグレーションの中身を SQL で書く手段だけである。
 
 ## ファイルを作る
