@@ -33,24 +33,42 @@ return new class extends SqlMigration
 ```
 
 - SQL は、クラス定数 `SQL` に Nowdoc で書く。定数には変数を書けないため、実行時の値が DDL に入らない。
-- 定数がない、private である、文字列でない、空白だけである場合は、実行時に `MigrationDefinitionException` になる。
+- 定数がない、private である、文字列でも配列でもない、空白だけである場合は、実行時に `MigrationDefinitionException` になる。
 - 接続を指定する場合は、Laravel と同じく `protected $connection = 'analytics';` と書く。
 
 ```sh
 php artisan migrate
 ```
 
-## 1ファイル1文
+## 複数の文を書く
 
-**1つのマイグレーションには、SQL を1文だけ書く。** ライブラリでは検査しない(規約である)。
+複数の文を書く場合は、定数 `SQL` を文字列の配列にする。要素を先頭から順に、1つずつ DB に送る。テーブルの定義とインデックスの作成を、1つのファイルにまとめて書ける。
 
-- SQL は prepare せずに、書いたとおりに DB に送る(Laravel の `unprepared()`)。そのため、2文以上を書いても実行されるが、途中で失敗したときの状態がわかりにくくなる。
-- 1文であれば、それだけで原子的に実行される。MySQL のように DDL をトランザクションで巻き戻せない DB でも、失敗したときの状態がファイルの単位で明確になる。
-- prepare しないため、PostgreSQL の jsonb の `?` 演算子を `??` と書く必要はない(テンプレートとは異なる)。
+```php
+return new class extends SqlMigration
+{
+    protected const array SQL = [
+        <<<'SQL'
+            CREATE TABLE posts (
+                id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                user_id bigint NOT NULL
+            )
+            SQL,
+        <<<'SQL'
+            CREATE INDEX posts_user_id ON posts (user_id)
+            SQL,
+    ];
+};
+```
 
-## トランザクションで包まない
+- **文字列1つ(配列の要素1つ)には、SQL を1文だけ書く。** ライブラリでは検査しない(規約である)。1つの文字列に2文以上を書いても実行されるが、途中で失敗したときにどこまで実行されたかが DB によって異なる。
+- 配列は list(キーが 0 から順の整数)に限る。空の配列、文字列でない要素、空白だけの要素は `MigrationDefinitionException` になる。誤りは実行を始める前に検査するため、前の要素だけが実行されることはない。
+- **途中の要素で失敗すると、それより前の要素は巻き戻らない**(トランザクションで包まない既定の場合)。そのマイグレーションは実行履歴に記録されないため、もう一度 `migrate` すると、先頭の要素から実行し直して失敗する。DB を手で直してから再実行する。巻き戻したい場合は、下記の `$withinTransaction` を指定する。
+- SQL は prepare せずに、書いたとおりに DB に送る(Laravel の `unprepared()`)。そのため、PostgreSQL の jsonb の `?` 演算子を `??` と書く必要はない(テンプレートとは異なる)。
 
-Laravel は、PostgreSQL と SQL Server では、マイグレーションを1つずつトランザクションで包む。このライブラリのマイグレーションは、トランザクションで包まずに実行する。そのため、トランザクションの中では実行できない文を、そのまま書ける。
+## トランザクション
+
+Laravel は、PostgreSQL と SQL Server では、マイグレーションを1つずつトランザクションで包む。このライブラリのマイグレーションは、既定ではトランザクションで包まずに実行する。そのため、トランザクションの中では実行できない文を、そのまま書ける。
 
 ```php
 return new class extends SqlMigration
@@ -62,7 +80,24 @@ return new class extends SqlMigration
 ```
 
 - PostgreSQL の `CREATE INDEX CONCURRENTLY` が途中で失敗すると、使えない状態(INVALID)のインデックスが残る。もう一度実行する前に、`DROP INDEX` する(PostgreSQL の仕様)。
-- 複数の文を1つのトランザクションで実行したい場合や、`SET lock_timeout` などの設定と DDL を組み合わせたい場合は、このライブラリのマイグレーションでは書けない。Laravel 標準のマイグレーションを併用する(同じ仕組みで動くため、混ぜて使える)。
+
+### 包む場合
+
+配列で書いた複数の文を、途中で失敗したときにまとめて巻き戻したい場合は、Laravel のマイグレーションの `$withinTransaction` を true にする。
+
+```php
+return new class extends SqlMigration
+{
+    public $withinTransaction = true;
+
+    protected const array SQL = [
+        // ...
+    ];
+};
+```
+
+- **効くのは、PostgreSQL と SQL Server だけである。** MySQL、MariaDB、SQLite では、指定しても Laravel がトランザクションで包まないため、前の文は残る(MySQL と MariaDB は、DDL を実行すると暗黙にコミットするため、包んでも DDL は巻き戻らない)。
+- 包んだマイグレーションには、`CREATE INDEX CONCURRENTLY` などのトランザクションの中で実行できない文は書けない。別のマイグレーションに分ける。
 
 ## ロールバックはない
 

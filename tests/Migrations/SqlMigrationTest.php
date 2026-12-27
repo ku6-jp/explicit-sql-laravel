@@ -17,14 +17,15 @@ final class SqlMigrationTest extends \ExplicitSql\Tests\LaravelTestCase
     private const string FIXTURES = __DIR__ . '/Fixtures';
 
     /**
-     * migrate は、定数 SQL を書いたとおりに実行し、実行履歴に記録する。型のない定数も使える。
+     * migrate は、定数 SQL を書いたとおりに実行し、実行履歴に記録する。型のない定数も、配列の定数も使える。
      */
     public function testMigrate(): void
     {
         $this->command('migrate', ['--path' => self::FIXTURES . '/valid', '--realpath' => true])->assertSuccessful();
 
         self::assertSame(['id', 'name', 'price'], $this->connection()->getSchemaBuilder()->getColumnListing('items'));
-        self::assertSame(2, $this->connection()->table('migrations')->count());
+        self::assertContains('tags_name', array_column($this->connection()->getSchemaBuilder()->getIndexes('tags'), 'name'));
+        self::assertSame(3, $this->connection()->table('migrations')->count());
     }
 
     /**
@@ -49,6 +50,20 @@ final class SqlMigrationTest extends \ExplicitSql\Tests\LaravelTestCase
             ->assertSuccessful();
 
         self::assertFalse($this->connection()->getSchemaBuilder()->hasTable('items'));
+    }
+
+    /**
+     * migrate --pretend は、配列の定数の要素を、それぞれ表示する。
+     */
+    public function testPretendArray(): void
+    {
+        $this
+            ->command('migrate', ['--path' => self::FIXTURES . '/valid', '--realpath' => true, '--pretend' => true])
+            ->expectsOutputToContain('CREATE TABLE tags (id integer PRIMARY KEY, name text NOT NULL)')
+            ->expectsOutputToContain('CREATE INDEX tags_name ON tags (name)')
+            ->assertSuccessful();
+
+        self::assertFalse($this->connection()->getSchemaBuilder()->hasTable('tags'));
     }
 
     /**
@@ -101,6 +116,23 @@ final class SqlMigrationTest extends \ExplicitSql\Tests\LaravelTestCase
     }
 
     /**
+     * 配列の要素の誤りは、実行を始める前に検査する。誤りより前の要素も実行しない。
+     */
+    public function testInvalidElementBeforeExecution(): void
+    {
+        $migration = new class extends SqlMigration {
+            protected const array SQL = ['CREATE TABLE checked (id integer PRIMARY KEY)', ''];
+        };
+
+        try {
+            $migration->up();
+            self::fail('The exception was not thrown.');
+        } catch (MigrationDefinitionException) {
+            self::assertFalse($this->connection()->getSchemaBuilder()->hasTable('checked'));
+        }
+    }
+
+    /**
      * 定数 SQL の誤りは、定義の誤りとする。
      *
      * @param SqlMigration $migration マイグレーション
@@ -137,11 +169,35 @@ final class SqlMigrationTest extends \ExplicitSql\Tests\LaravelTestCase
             new class extends SqlMigration {
                 protected const int SQL = 1;
             },
-            ' must be a string, but int is given.',
+            ' must be a string or a list of strings, but int is given.',
         ];
         yield '空白だけ' => [
             new class extends SqlMigration {
                 protected const string SQL = " \n ";
+            },
+            ' is empty.',
+        ];
+        yield '空の配列' => [
+            new class extends SqlMigration {
+                protected const array SQL = [];
+            },
+            ' is an empty array.',
+        ];
+        yield 'list でない配列' => [
+            new class extends SqlMigration {
+                protected const array SQL = ['first' => 'SELECT 1'];
+            },
+            ' must be a list (keys 0, 1, 2, ... in order).',
+        ];
+        yield '文字列でない要素' => [
+            new class extends SqlMigration {
+                protected const array SQL = ['SELECT 1', 2];
+            },
+            ' must be a string, but int is given.',
+        ];
+        yield '空白だけの要素' => [
+            new class extends SqlMigration {
+                protected const array SQL = ['SELECT 1', " \n "];
             },
             ' is empty.',
         ];

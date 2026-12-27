@@ -256,7 +256,7 @@ Receiving `date` columns with brick/date-time's `LocalDate` is recommended. If y
 |---|---|
 | `firstOrFail()` | `$dao->find($id) ?? throw new ...` |
 | `chunk()` / `lazy()` | `fetchIterator`, the keyset method (2. Executing SQL) |
-| Soft deletes | Share `deleted_at IS NULL` with a fragment |
+| Soft deletes | Share `deleted_at IS NULL` with a fragment. To prevent forgetting the condition on the database side, create a view filtered by `deleted_at IS NULL` and usually read from the view |
 | Automatic timestamps | Write `updated_at = CURRENT_TIMESTAMP` in the SQL |
 | Model events, observers | Handle them in the service layer. SQL execution can be caught with Laravel's `QueryExecuted` event |
 | Accessors / mutators | Value objects (`DatabaseValue`), property hooks |

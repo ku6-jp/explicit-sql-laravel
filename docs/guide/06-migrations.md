@@ -36,24 +36,42 @@ return new class extends SqlMigration
 ```
 
 - Write the SQL as a nowdoc in the class constant `SQL`. Constants cannot contain variables, so runtime values do not enter the DDL.
-- If the constant is missing, private, not a string, or only whitespace, a `MigrationDefinitionException` is thrown at execution.
+- If the constant is missing, private, neither a string nor an array, or only whitespace, a `MigrationDefinitionException` is thrown at execution.
 - To specify the connection, write `protected $connection = 'analytics';`, the same as in Laravel.
 
 ```sh
 php artisan migrate
 ```
 
-## One statement per file
+## Writing several statements
 
-**Write only one SQL statement in each migration.** The library does not check this (it is a convention).
+To write several statements, make the constant `SQL` an array of strings. The elements are sent to the database one at a time, from the first. You can write a table definition and its indexes together in one file.
 
-- The SQL is sent to the database as written, without prepare (Laravel's `unprepared()`). So two or more statements will be executed, but the state after a failure partway through becomes hard to understand.
-- A single statement is executed atomically on its own. Even on databases such as MySQL, where DDL cannot be rolled back in a transaction, the state after a failure is clear at the unit of a file.
-- Since there is no prepare, you do not need to write PostgreSQL's jsonb `?` operator as `??` (unlike in templates).
+```php
+return new class extends SqlMigration
+{
+    protected const array SQL = [
+        <<<'SQL'
+            CREATE TABLE posts (
+                id      bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                user_id bigint NOT NULL
+            )
+            SQL,
+        <<<'SQL'
+            CREATE INDEX posts_user_id ON posts (user_id)
+            SQL,
+    ];
+};
+```
 
-## Not wrapped in a transaction
+- **Write only one SQL statement in each string (each array element).** The library does not check this (it is a convention). Two or more statements in one string will be executed, but how far execution got when one fails partway through differs by database.
+- The array must be a list (integer keys in order from 0). An empty array, an element that is not a string, and an element that is only whitespace throw a `MigrationDefinitionException`. These mistakes are checked before execution starts, so it never happens that only the earlier elements are executed.
+- **If an element fails partway through, the earlier elements are not rolled back** (with the default of no transaction). The migration is not recorded in the history, so running `migrate` again executes from the first element again and fails. Fix the database by hand and then run it again. To roll back, specify `$withinTransaction` as described below.
+- The SQL is sent to the database as written, without prepare (Laravel's `unprepared()`). So you do not need to write PostgreSQL's jsonb `?` operator as `??` (unlike in templates).
 
-On PostgreSQL and SQL Server, Laravel wraps each migration in a transaction. Migrations of this library are executed without a transaction. So you can write statements that cannot be executed inside a transaction as they are.
+## Transactions
+
+On PostgreSQL and SQL Server, Laravel wraps each migration in a transaction. Migrations of this library are executed without a transaction by default. So you can write statements that cannot be executed inside a transaction as they are.
 
 ```php
 return new class extends SqlMigration
@@ -65,7 +83,24 @@ return new class extends SqlMigration
 ```
 
 - If PostgreSQL's `CREATE INDEX CONCURRENTLY` fails partway through, an unusable (INVALID) index remains. `DROP INDEX` it before running again (PostgreSQL's behavior).
-- If you want to execute several statements in one transaction, or combine settings such as `SET lock_timeout` with DDL, you cannot write that with this library's migrations. Use Laravel's standard migrations alongside them (they run on the same mechanism, so they can be mixed).
+
+### Wrapping in a transaction
+
+If you want several statements written as an array to be rolled back together when one fails partway through, set `$withinTransaction` of Laravel's migration to true.
+
+```php
+return new class extends SqlMigration
+{
+    public $withinTransaction = true;
+
+    protected const array SQL = [
+        // ...
+    ];
+};
+```
+
+- **It takes effect only on PostgreSQL and SQL Server.** On MySQL, MariaDB and SQLite, Laravel does not wrap the migration in a transaction even if you specify it, so the earlier statements remain (MySQL and MariaDB commit implicitly when DDL is executed, so DDL would not be rolled back even inside a transaction).
+- A wrapped migration cannot contain statements that cannot be executed inside a transaction, such as `CREATE INDEX CONCURRENTLY`. Put them in a separate migration.
 
 ## No rollback
 

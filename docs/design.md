@@ -757,11 +757,13 @@ testbench では、パッケージの自動検出、`optimize`、`about`、HTTP 
 ```php
 abstract class SqlMigration extends \Illuminate\Database\Migrations\Migration
 {
-    public $withinTransaction = false;   // requirements.md 6章
+    public $withinTransaction = false;   // requirements.md 6章。利用者が true にできる
 
     public function up(): void
     {
-        // static::SQL がない、private、文字列でない、空白だけなら MigrationDefinitionException
+        // static::SQL がない、private、文字列でも配列でもない、空白だけなら MigrationDefinitionException
+        // 配列なら、空、list でない、要素が文字列でないか空白だけでも MigrationDefinitionException
+        // (すべての要素を検査してから、実行を始める)
 
         // Laravel の Migrator は、マイグレーションを無名クラスのインスタンスとして読み込み、
         // up() を引数なしで呼ぶため、コンストラクタでもメソッドでも注入できない。
@@ -770,7 +772,9 @@ abstract class SqlMigration extends \Illuminate\Database\Migrations\Migration
             ->make(ConnectionResolverInterface::class)
             ->connection($this->getConnection());
 
-        $connection->unprepared(static::SQL);
+        foreach ($statements as $sql) {   // 文字列なら1つだけ。配列なら先頭から順に
+            $connection->unprepared($sql);
+        }
     }
 
     public function down(): never
@@ -790,6 +794,9 @@ abstract class SqlMigration extends \Illuminate\Database\Migrations\Migration
     | CHECK 制約の中の jsonb の `?` | エラー(`??` と書く必要がある) | 動く |
 
 - ✅ **`$withinTransaction` を false にして、トランザクションで包まない**(requirements.md 6章)。PostgreSQL 17.12 で、`artisan migrate` から `CREATE INDEX CONCURRENTLY` のマイグレーションが動き、同じ文をトランザクションで包むと `cannot run inside a transaction block` になることを確認した(2026-12-19、Laravel v13.48.0)。
+- ✅ **配列の要素は、1つずつ `unprepared()` に渡す**(2026-12-27)。要素を連結して1回で送ることはしない。
+  - 理由: 1回で送ると、途中で失敗したときにどこまでが実行されたかが DB によって異なり(PostgreSQL だけは暗黙に1つのトランザクションになる。requirements.md 6章)、クエリログにも1つの文字列としてしか残らないため。要素ごとに送れば、どの DB でも、失敗した要素より前は実行済み(包まない場合)となり、クエリログで失敗した要素がわかる。
+  - ✅ 定義の誤りは、実行を始める前にすべての要素について検査する。途中の要素の誤りで、前の要素だけが実行された状態にならないようにするため。
 - ✅ **定数 `SQL` は、リフレクション(`getReflectionConstant()`)で読み、検査する**(2026-12-19)。private であることを見分けて、利用者に伝わるメッセージにするため(`static::SQL` では、private の定数は「ない」と区別できない)。
   - Laravel の `unprepared()` の引数は `literal-string` と宣言されている。定数の値は利用者がソースコードに書いたものであるため、`@var literal-string` として渡す。
 - ✅ **接続は、`up()` の中で `Container::getInstance()->make(ConnectionResolverInterface::class)` から取得する。** コンストラクタで注入できないため、requirements.md 2章で許容する場合に当たる。理由をコードのコメントに書く。
@@ -821,7 +828,7 @@ abstract class SqlMigration extends \Illuminate\Database\Migrations\Migration
   - ライブラリが SQL を生成する箇所: LIKE の ESCAPE 句、空の配列の IN 句の置き換え、`rows()` による一括 INSERT。
   - ドライバの出力に依存する箇所: 日時の型の読み込みと書き込み、JSON の中の日時、bool、数値(int、float、decimal)、同じ名前のカラムの検出(`PDO::FETCH_NAMED`)、`fetchIterator`、ForWrite 版、`execute` の行数。
   - 生成した ID の取得(`RETURNING` / `OUTPUT` / `LAST_INSERT_ID()`)。ドキュメントに載せる書き方が動くことを確かめる(requirements.md 11章)。
-  - マイグレーション: `unprepared()` で複数の文を実行できること、トランザクションで包まないこと(PostgreSQL の `CREATE INDEX CONCURRENTLY`)。
+  - マイグレーション: `unprepared()` で複数の文を実行できること、トランザクションで包まないこと(PostgreSQL の `CREATE INDEX CONCURRENTLY`)、配列の定数の要素を順に実行すること、途中の要素で失敗したときに前の要素が残るか(既定と `$withinTransaction = true` の場合。DB によって異なる)。
   - DB によらない振る舞い(テンプレートの構文、データクラスの定義の誤りなど)は、単体テストで確かめ、結合テストでは繰り返さない。
 - ✅ **接続先は、phpunit.xml.dist の環境変数で指定する。** 既定値は devcontainer の値とし、環境変数で上書きできる(`force="false"`)。
   - テスト用の DB(`explicit_sql_test`)がなければ、テストの初めに作る。表はテストごとに作り直す。

@@ -253,7 +253,7 @@ DAO より1つ上のレイヤーで、Laravel の `transaction()` を使う(2. S
 |---|---|
 | `firstOrFail()` | `$dao->find($id) ?? throw new ...` |
 | `chunk()` / `lazy()` | `fetchIterator`、キーセット方式(2. SQL の実行) |
-| ソフトデリート | 部品で `deleted_at IS NULL` を共有する |
+| ソフトデリート | 部品で `deleted_at IS NULL` を共有する。条件の書き忘れを DB の側で防ぐ場合は、`deleted_at IS NULL` で絞り込んだビューを作り、通常はビューから読む |
 | タイムスタンプの自動更新 | SQL に `updated_at = CURRENT_TIMESTAMP` と書く |
 | モデルのイベント、オブザーバー | サービスのレイヤーで処理する。SQL の実行は Laravel の `QueryExecuted` イベントで捕まえられる |
 | アクセサ / ミューテタ | 値オブジェクト(`DatabaseValue`)、プロパティフック |

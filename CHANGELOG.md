@@ -9,6 +9,14 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- The migration constant `SQL` can now be an array of strings, so that one migration can contain several statements. The elements are executed one at a time, from the first. To roll them back together when one fails partway through, specify `$withinTransaction = true` (effective on PostgreSQL and SQL Server).
+
+### Changed
+
+- Documentation: the "one statement per file" convention for migrations is now "one statement per string (per array element)". The statement that several statements cannot be executed in one transaction was inaccurate, and has been replaced with how to use `$withinTransaction`.
+
 ## [0.1.0] - 2026-12-23
 
 Initial release.
