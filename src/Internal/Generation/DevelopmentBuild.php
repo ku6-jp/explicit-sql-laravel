@@ -9,10 +9,11 @@ namespace ExplicitSql\Internal\Generation;
  *
  * - 走査するファイルは、前回の走査結果と更新日時が同じなら、前回の DAO の一覧を使う(クラスを読み込まない)。
  * - DAO は、依存するファイルの更新日時が前回と同じなら、前回の生成物を使う。
+ * - ただし、更新日時が前回の走査を始めた時刻と同じ秒か、それより後なら、同じでも変更されたものとみなす(秒単位の更新日時では、同じ秒の中の変更を見分けられないため)。
  * - ライブラリのバージョンか走査するディレクトリが変われば、すべて生成し直す。
  *
  * @phpstan-type DevelopmentDao array{file: ?string, error: ?string, dependencies: array<string, int>}
- * @phpstan-type DevelopmentManifest array{version: string, directories: list<string>, files: array<string, array{mtime: int, daos: list<class-string>}>, daos: array<class-string, DevelopmentDao>}
+ * @phpstan-type DevelopmentManifest array{version: string, directories: list<string>, scannedAt?: int, files: array<string, array{mtime: int, daos: list<class-string>}>, daos: array<class-string, DevelopmentDao>}
  *
  * @internal
  */
@@ -42,28 +43,25 @@ final class DevelopmentBuild
      */
     public function run(): DaoEntries
     {
+        // ファイルの更新日時を読む前に取る(design.md 5.5)
+        $startedAt = time();
         $previous = $this->previous();
+        // 記録がない走査結果(古い形式)なら 0 とし、すべてやり直す
+        $since = $previous['scannedAt'] ?? 0;
         $directory = $this->settings->developmentClasses();
-
-        $files = [];
-        foreach (ClassScanner::files($this->settings->scanDirectories) as $path => $mtime) {
-            $old = $previous['files'][$path] ?? null;
-            $files[$path] = [
-                'mtime' => $mtime,
-                'daos' => $old !== null && $old['mtime'] === $mtime ? $old['daos'] : ClassScanner::daos($path),
-            ];
-        }
+        [$files, $redone] = $this->scan($previous['files'], $since);
 
         $daos = [];
         $writeErrors = [];
         foreach ($files as $file) {
             foreach ($file['daos'] as $dao) {
                 $old = $previous['daos'][$dao] ?? null;
-                if ($old !== null && self::reusable($old, $directory)) {
+                if ($old !== null && self::reusable($old, $directory, $since)) {
                     $daos[$dao] = $old;
                     continue;
                 }
 
+                $redone = true;
                 $entry = $this->generate($dao, $directory);
                 if (is_string($entry)) {
                     $writeErrors[$dao] = $entry;
@@ -86,6 +84,8 @@ final class DevelopmentBuild
         $manifest = [
             'version' => $this->settings->version,
             'directories' => $this->settings->scanDirectories,
+            // やり直したときだけ、この起動の時刻に改める。何も変わらなければ書き直さないため(design.md 5.5)
+            'scannedAt' => $redone ? $startedAt : $since,
             'files' => $files,
             'daos' => $daos,
         ];
@@ -95,6 +95,32 @@ final class DevelopmentBuild
         }
 
         return self::entries($daos, $writeErrors, $directory);
+    }
+
+    /**
+     * 走査するディレクトリのファイルを調べ、DAO の一覧を作る。変わっていないファイルは、前回の一覧を使う。
+     *
+     * @param array<string, array{mtime: int, daos: list<class-string>}> $previous 前回の走査結果のファイル
+     * @param int $since 前回の走査を始めた時刻(Unix 時刻)
+     *
+     * @return array{array<string, array{mtime: int, daos: list<class-string>}>, bool} ファイルごとの更新日時と DAO の一覧、解析をやり直したファイルがあるか
+     */
+    private function scan(array $previous, int $since): array
+    {
+        $files = [];
+        $redone = false;
+        foreach (ClassScanner::files($this->settings->scanDirectories) as $path => $mtime) {
+            $old = $previous[$path] ?? null;
+            if ($old !== null && $old['mtime'] === $mtime && DependencyCollector::settled($mtime, $since)) {
+                $files[$path] = $old;
+                continue;
+            }
+
+            $files[$path] = ['mtime' => $mtime, 'daos' => ClassScanner::daos($path)];
+            $redone = true;
+        }
+
+        return [$files, $redone];
     }
 
     /**
@@ -136,7 +162,7 @@ final class DevelopmentBuild
      */
     private function previous(): array
     {
-        $empty = ['version' => $this->settings->version, 'directories' => $this->settings->scanDirectories, 'files' => [], 'daos' => []];
+        $empty = ['version' => $this->settings->version, 'directories' => $this->settings->scanDirectories, 'scannedAt' => 0, 'files' => [], 'daos' => []];
 
         /** @var ?DevelopmentManifest $manifest */
         $manifest = FileWriter::read($this->settings->developmentManifest());
@@ -152,12 +178,13 @@ final class DevelopmentBuild
      *
      * @param DevelopmentDao $entry 前回の生成の結果
      * @param string $directory 生成したクラスのディレクトリ
+     * @param int $since 前回の走査を始めた時刻(Unix 時刻)
      *
      * @return bool 依存するファイルが変わっておらず、生成物があれば(誤りなら、誤りの記録があれば) true
      */
-    private static function reusable(array $entry, string $directory): bool
+    private static function reusable(array $entry, string $directory, int $since): bool
     {
-        if ($entry['dependencies'] === [] || !DependencyCollector::unchanged($entry['dependencies'])) {
+        if ($entry['dependencies'] === [] || !DependencyCollector::unchanged($entry['dependencies'], $since)) {
             return false;
         }
 

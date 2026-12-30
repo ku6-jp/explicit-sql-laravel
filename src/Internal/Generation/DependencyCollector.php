@@ -80,21 +80,38 @@ final readonly class DependencyCollector
     }
 
     /**
-     * 記録した更新日時が、今のファイルの更新日時と同じかを返す。
+     * 記録してから、どのファイルも変更されていないかを返す(design.md 5.5)。
+     *
+     * 記録した更新日時が、記録したときの走査を始めた時刻と同じ秒か、それより後の場合は、
+     * 更新日時が同じでも、同じ秒の中で変更された可能性があるため、変更されたものとみなす。
      *
      * @param array<string, int> $files ファイルのパス => 記録した更新日時
+     * @param int $since 記録したときの、走査を始めた時刻(Unix 時刻)
      *
-     * @return bool すべて同じなら true(ファイルが消えていれば false)
+     * @return bool すべて変更されていなければ true(ファイルが消えていれば false)
      */
-    public static function unchanged(array $files): bool
+    public static function unchanged(array $files, int $since): bool
     {
         foreach ($files as $file => $mtime) {
-            if (!is_file($file) || filemtime($file) !== $mtime) {
+            if (!self::settled($mtime, $since) || !is_file($file) || filemtime($file) !== $mtime) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * 記録した更新日時が、走査を始めた時刻より前の秒か(同じ秒の中で変更されていても見分けられない値でないか)を返す。
+     *
+     * @param int $mtime 記録した更新日時
+     * @param int $since 記録したときの、走査を始めた時刻(Unix 時刻)
+     *
+     * @return bool 前の秒なら true
+     */
+    public static function settled(int $mtime, int $since): bool
+    {
+        return $mtime < $since;
     }
 
     /**

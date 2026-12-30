@@ -106,6 +106,8 @@ php artisan vendor:publish --tag=explicit-sql-config
 
 ## ガイド
 
+このリポジトリの main ブランチは開発版であり、README とガイドには未リリースの変更が含まれることがある。リリース版のドキュメントは、使っているバージョンのタグ(`v0.2.0` など)から参照する。
+
 | ページ | 内容 |
 |---|---|
 | [1. 導入](docs/guide/ja/01-getting-started.md) | 設定と、最初の DAO |
