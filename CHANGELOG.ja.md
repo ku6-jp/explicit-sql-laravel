@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### 追加
 
 - マイグレーションの定数 `SQL` を文字列の配列にして、1つのマイグレーションに複数の文を書けるようにした。要素を先頭から順に1つずつ実行する。途中で失敗したときにまとめて巻き戻すには、`$withinTransaction = true` を指定する(PostgreSQL と SQL Server で効く)。
@@ -33,5 +35,6 @@
 - 本番環境のための生成物の作成と削除(`explicit-sql:cache`、`explicit-sql:clear`。`optimize` / `optimize:clear` からも実行される)。
 - 対応する DB: PostgreSQL、MySQL、MariaDB、SQL Server、SQLite。
 
-[Unreleased]: https://github.com/ku6-jp/explicit-sql-laravel/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ku6-jp/explicit-sql-laravel/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/ku6-jp/explicit-sql-laravel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/ku6-jp/explicit-sql-laravel/releases/tag/v0.1.0

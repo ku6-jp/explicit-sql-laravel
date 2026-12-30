@@ -109,6 +109,8 @@ The service provider is registered by package auto-discovery. Continue with [Get
 
 ## Guide
 
+The main branch of this repository is the development version, so the README and the guide may include unreleased changes. For the documentation of a release, refer to the tag of the version you use (such as `v0.2.0`).
+
 | Page | Contents |
 |---|---|
 | [1. Getting started](docs/guide/01-getting-started.md) | Configuration and your first DAO |
