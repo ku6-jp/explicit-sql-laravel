@@ -54,11 +54,26 @@ final class DependencyCollectorTest extends \PHPUnit\Framework\TestCase
     public function testUnchanged(): void
     {
         $files = new DependencyCollector()->files(Fixtures\ItemQueries::class);
+        $since = max($files) + 1;
 
-        self::assertTrue(DependencyCollector::unchanged($files));
+        self::assertTrue(DependencyCollector::unchanged($files, $since));
         $first = array_key_first($files);
         self::assertIsString($first);
-        self::assertFalse(DependencyCollector::unchanged([$first => 1]));
-        self::assertFalse(DependencyCollector::unchanged([__DIR__ . '/missing.php' => 1]));
+        self::assertFalse(DependencyCollector::unchanged([$first => 1], $since));
+        self::assertFalse(DependencyCollector::unchanged([__DIR__ . '/missing.php' => 1], $since));
+    }
+
+    /**
+     * 記録した更新日時が、走査を始めた時刻と同じ秒か、それより後なら、更新日時が同じでも変更されたものとみなす。
+     */
+    public function testUnchangedWithinSameSecond(): void
+    {
+        $files = new DependencyCollector()->files(Fixtures\ItemQueries::class);
+        $latest = max($files);
+
+        self::assertTrue(DependencyCollector::settled($latest, $latest + 1));
+        self::assertFalse(DependencyCollector::settled($latest, $latest));
+        self::assertFalse(DependencyCollector::settled($latest, $latest - 1));
+        self::assertFalse(DependencyCollector::unchanged($files, $latest));
     }
 }

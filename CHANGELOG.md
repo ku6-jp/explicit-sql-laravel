@@ -17,6 +17,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - Documentation: the "one statement per file" convention for migrations is now "one statement per string (per array element)". The statement that several statements cannot be executed in one transaction was inaccurate, and has been replaced with how to use `$withinTransaction`.
 
+### Fixed
+
+- In the development environment, a file changed within the same second after a DAO was generated was not reflected until the file was changed again. Files whose modification time is in the same second as, or later than, the start of the previous scan are now treated as changed on the next boot as well.
+
 ## [0.1.0] - 2026-12-23
 
 Initial release.

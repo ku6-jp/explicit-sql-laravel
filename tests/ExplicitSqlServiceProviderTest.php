@@ -93,6 +93,31 @@ final class ExplicitSqlServiceProviderTest extends LaravelTestCase
     }
 
     /**
+     * 開発環境では、走査を始めた時刻と同じ秒か、それより後に更新されたファイルは、更新日時が同じでも、次の起動で生成し直す。
+     * 生成した後の同じ秒の中で変更したファイルを、見逃さないようにするため(design.md 5.5)。
+     */
+    public function testDevelopmentRegeneratesWithinSameSecond(): void
+    {
+        $generated = $this->temporary . '/development/classes/ExplicitSql/Tests/Fixtures/Scan/Valid/StockDao.php';
+        $source = self::VALID . '/StockDao.php';
+        $mtime = (int) filemtime($source);
+
+        try {
+            // 走査を始めた時刻より後の更新日時にして、生成させる(同じ秒の中で変更した場合と同じく、記録した更新日時が走査を始めた時刻以上になる)
+            touch($source, time() + 100);
+            $this->reloadApplication();
+
+            // 更新日時を変えずに、生成物に目印を付ける。同じ秒の中でもう一度変更された場合に当たる
+            file_put_contents($generated, "// marker\n", FILE_APPEND);
+            $this->reloadApplication();
+        } finally {
+            touch($source, $mtime);
+        }
+
+        self::assertStringEndsNotWith("// marker\n", (string) file_get_contents($generated));
+    }
+
+    /**
      * 定義に誤りのある DAO は、起動時には例外にせず、取得したときに DaoDefinitionException を投げる。
      */
     public function testDefinitionErrorOnResolve(): void
